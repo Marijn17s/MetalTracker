@@ -52,3 +52,32 @@ func TestWrapUnwrapPINAndRecovery(t *testing.T) {
 		t.Fatalf("encrypt roundtrip failed")
 	}
 }
+
+func TestWrapUnwrapBiometric(t *testing.T) {
+	dek, err := GenerateDEK()
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlockKey, err := GenerateDEK()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapped, err := WrapDEKWithBiometric(unlockKey, dek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unwrapped, err := UnwrapDEKWithBiometric(unlockKey, wrapped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(unwrapped) != string(dek) {
+		t.Fatalf("biometric unwrap mismatch")
+	}
+	wrongKey, err := GenerateDEK()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UnwrapDEKWithBiometric(wrongKey, wrapped); err == nil {
+		t.Fatalf("expected biometric unwrap failure with wrong key")
+	}
+}

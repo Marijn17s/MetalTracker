@@ -152,6 +152,7 @@ func (services *AppServices) RestoreBackupDialog(ctx context.Context, recoveryKe
 		_ = services.vaultDB.Close()
 		services.vaultDB = nil
 	}
+	services.clearBiometricLocked()
 	_ = services.vault.Lock()
 
 	manifest, restoreErr := security.RestoreBackupFile(selectedPath, recoveryRaw, services.dataDir)

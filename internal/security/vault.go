@@ -291,6 +291,9 @@ func (vault *Vault) RecoverWithKey(recoveryKey string, newPIN string) error {
 	meta.ArgonThreads = argon2Threads
 	meta.FailedAttempts = 0
 	meta.LockUntilUnix = 0
+	meta.WrappedDEKBiometric = ""
+	meta.BiometricPlatform = ""
+	meta.BiometricCredential = ""
 	if err := vault.writeMeta(meta); err != nil {
 		return err
 	}
@@ -361,6 +364,141 @@ func (vault *Vault) ChangePIN(currentPIN string, newPIN string) error {
 	meta.ArgonTime = argon2Time
 	meta.ArgonMemory = argon2MemoryKiB
 	meta.ArgonThreads = argon2Threads
+	return vault.writeMeta(meta)
+}
+
+// VerifyPIN checks the PIN without unlocking or changing vault state.
+func (vault *Vault) VerifyPIN(pin string) error {
+	vault.mu.Lock()
+	defer vault.mu.Unlock()
+	if !vault.Exists() {
+		return ErrVaultMissing
+	}
+	if err := ValidatePIN(pin); err != nil {
+		return err
+	}
+	meta, err := vault.readMeta()
+	if err != nil {
+		return err
+	}
+	salt, err := base64.StdEncoding.DecodeString(meta.Salt)
+	if err != nil {
+		return err
+	}
+	if _, err := UnwrapDEKWithPIN(pin, salt, meta.WrappedDEKPIN, meta.ArgonTime, meta.ArgonMemory, meta.ArgonThreads); err != nil {
+		return ErrInvalidPIN
+	}
+	return nil
+}
+
+// BiometricEnrollment returns non-secret biometric enrollment metadata when present.
+func (vault *Vault) BiometricEnrollment() (platform string, credentialPayload []byte, enabled bool, err error) {
+	vault.mu.Lock()
+	defer vault.mu.Unlock()
+	if !vault.Exists() {
+		return "", nil, false, ErrVaultMissing
+	}
+	meta, err := vault.readMeta()
+	if err != nil {
+		return "", nil, false, err
+	}
+	if meta.WrappedDEKBiometric == "" || meta.BiometricPlatform == "" {
+		return "", nil, false, nil
+	}
+	var payload []byte
+	if meta.BiometricCredential != "" {
+		payload, err = base64.StdEncoding.DecodeString(meta.BiometricCredential)
+		if err != nil {
+			return "", nil, false, err
+		}
+	}
+	return meta.BiometricPlatform, payload, true, nil
+}
+
+// EnableBiometricUnlock verifies the PIN, wraps the DEK with unlockKey, and stores enrollment metadata.
+func (vault *Vault) EnableBiometricUnlock(pin string, unlockKey []byte, platform string, credentialPayload []byte) error {
+	vault.mu.Lock()
+	defer vault.mu.Unlock()
+
+	if !vault.unlocked {
+		return ErrVaultLocked
+	}
+	if err := ValidatePIN(pin); err != nil {
+		return err
+	}
+	if platform == "" || len(unlockKey) == 0 {
+		return ErrBiometric
+	}
+
+	meta, err := vault.readMeta()
+	if err != nil {
+		return err
+	}
+	salt, err := base64.StdEncoding.DecodeString(meta.Salt)
+	if err != nil {
+		return err
+	}
+	dek, err := UnwrapDEKWithPIN(pin, salt, meta.WrappedDEKPIN, meta.ArgonTime, meta.ArgonMemory, meta.ArgonThreads)
+	if err != nil {
+		return ErrInvalidPIN
+	}
+	wrapped, err := WrapDEKWithBiometric(unlockKey, dek)
+	if err != nil {
+		return err
+	}
+
+	meta.WrappedDEKBiometric = wrapped
+	meta.BiometricPlatform = platform
+	if len(credentialPayload) > 0 {
+		meta.BiometricCredential = base64.StdEncoding.EncodeToString(credentialPayload)
+	} else {
+		meta.BiometricCredential = ""
+	}
+	return vault.writeMeta(meta)
+}
+
+// UnlockWithBiometric unlocks using a biometric-derived unlock key. Failed attempts do not affect PIN lockout.
+func (vault *Vault) UnlockWithBiometric(unlockKey []byte) error {
+	vault.mu.Lock()
+	defer vault.mu.Unlock()
+
+	if !vault.Exists() {
+		return ErrVaultMissing
+	}
+	meta, err := vault.readMeta()
+	if err != nil {
+		return err
+	}
+	if meta.WrappedDEKBiometric == "" {
+		return ErrBiometric
+	}
+	dek, err := UnwrapDEKWithBiometric(unlockKey, meta.WrappedDEKBiometric)
+	if err != nil {
+		return err
+	}
+	if err := vault.decryptSession(dek); err != nil {
+		return err
+	}
+	vault.dek = dek
+	vault.unlocked = true
+	vault.lastActivity = time.Now()
+	return nil
+}
+
+// ClearBiometricUnlock removes biometric enrollment metadata from vault.meta.json.
+func (vault *Vault) ClearBiometricUnlock() error {
+	vault.mu.Lock()
+	defer vault.mu.Unlock()
+	if !vault.Exists() {
+		return nil
+	}
+	meta, err := vault.readMeta()
+	if err != nil {
+		return err
+	}
+	meta.WrappedDEKBiometric = ""
+	meta.BiometricPlatform = ""
+	meta.BiometricCredential = ""
 	return vault.writeMeta(meta)
 }
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- __TEAM_ID__ is replaced with the Developer ID team identifier while signing.
+	     Required for the data protection keychain, which stores the biometric
+	     unlock key behind a Touch ID access control. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>__TEAM_ID__.com.marijn17s.metaltracker</string>
+	</array>
+</dict>
+</plist>

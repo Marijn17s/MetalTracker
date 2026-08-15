@@ -3,7 +3,10 @@ import {
   ChangePIN,
   CheckForUpdates,
   CreateBackup,
+  DisableBiometricUnlock,
+  EnableBiometricUnlock,
   GetAppVersion,
+  GetBiometricStatus,
   GetSettings,
   InstallUpdate,
   ListRecentlyDeleted,
@@ -23,6 +26,7 @@ import {
   AppSettings,
   BackupManifest,
   BackupVerifyResult,
+  BiometricStatus,
   Currency,
   PriceSource,
   SpotPriceUnit,
@@ -67,11 +71,22 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
   const [backupPrompt, setBackupPrompt] = useState<'backup' | 'verify' | 'restore' | 'kit' | null>(null);
   const [promptPin, setPromptPin] = useState('');
   const [promptRecoveryKey, setPromptRecoveryKey] = useState('');
+  const [biometric, setBiometric] = useState<BiometricStatus | null>(null);
+  const [biometricBusy, setBiometricBusy] = useState(false);
+  const [biometricError, setBiometricError] = useState('');
+  const [showEnableBiometric, setShowEnableBiometric] = useState(false);
+  const [biometricPin, setBiometricPin] = useState('');
 
   function loadDeleted() {
     ListRecentlyDeleted()
       .then((result) => setDeletedUnits((result || []) as UnitValuation[]))
       .catch((err) => setDeletedError(formatAppError(err)));
+  }
+
+  function loadBiometricStatus() {
+    GetBiometricStatus()
+      .then((status) => setBiometric(status as BiometricStatus))
+      .catch(() => setBiometric(null));
   }
 
   useEffect(() => {
@@ -90,6 +105,7 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
       .then((value) => setAppVersion(value || 'dev'))
       .catch(() => setAppVersion('dev'));
     loadDeleted();
+    loadBiometricStatus();
   }, []);
 
   async function handleCheckForUpdates() {
@@ -205,6 +221,52 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
     setPinError('');
     setPinState('idle');
     setShowConfirmPinChange(true);
+  }
+
+  async function submitEnableBiometric() {
+    await submitEnableBiometricWithPin(biometricPin);
+  }
+
+  async function submitEnableBiometricWithPin(pinValue: string) {
+    if (biometricBusy) return;
+    if (!isCompletePin(pinValue)) {
+      setBiometricError(t('lock.pinExact'));
+      return;
+    }
+    setBiometricBusy(true);
+    setBiometricError('');
+    try {
+      await EnableBiometricUnlock(pinValue);
+      setShowEnableBiometric(false);
+      setBiometricPin('');
+      loadBiometricStatus();
+      showToast({message: t('settings.biometricEnabledToast', {platform: biometric?.platformLabel || t('lock.biometricFallback')})});
+    } catch (err) {
+      if (isUserCancelled(err)) {
+        setShowEnableBiometric(false);
+        setBiometricPin('');
+        return;
+      }
+      setBiometricError(formatAppError(err));
+      setBiometricPin('');
+    } finally {
+      setBiometricBusy(false);
+    }
+  }
+
+  async function submitDisableBiometric() {
+    if (biometricBusy) return;
+    setBiometricBusy(true);
+    setBiometricError('');
+    try {
+      await DisableBiometricUnlock();
+      loadBiometricStatus();
+      showToast({message: t('settings.biometricDisabledToast', {platform: biometric?.platformLabel || t('lock.biometricFallback')})});
+    } catch (err) {
+      setBiometricError(formatAppError(err));
+    } finally {
+      setBiometricBusy(false);
+    }
   }
 
   function openBackupPrompt(prompt: 'backup' | 'verify' | 'restore' | 'kit') {
@@ -466,7 +528,54 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
       </section>
 
       <form className="glass panel form-panel" onSubmit={handleChangePin}>
-        <h2>{t('settings.changePin')}</h2>
+        <h2>{t('settings.security')}</h2>
+        <p className="muted small">{t('settings.biometricBody', {
+          platform: biometric?.platformLabel || t('lock.biometricFallback'),
+        })}</p>
+
+        {biometric && (
+          <div className={`security-preference ${biometric.available ? '' : 'is-disabled'}`}>
+            <div className="security-preference-copy">
+              <strong>{t('settings.biometricTitle', {
+                platform: biometric.platformLabel || t('lock.biometricFallback'),
+              })}</strong>
+              <span>
+                {biometric.available
+                  ? (biometric.enabled ? t('settings.biometricOn') : t('settings.biometricOff'))
+                  : t('settings.biometricUnavailable', {
+                    platform: biometric.platformLabel || t('lock.biometricFallback'),
+                  })}
+              </span>
+            </div>
+            {biometric.available && (
+              <button
+                className={`btn ${biometric.enabled ? 'btn-secondary' : 'btn-primary'}`}
+                type="button"
+                disabled={biometricBusy}
+                onClick={() => {
+                  setBiometricError('');
+                  if (biometric.enabled) {
+                    void submitDisableBiometric();
+                    return;
+                  }
+                  setBiometricPin('');
+                  setShowEnableBiometric(true);
+                }}
+              >
+                {biometricBusy
+                  ? (biometric.enabled
+                    ? t('settings.biometricDisabling')
+                    : t('settings.biometricEnabling', {platform: biometric.platformLabel}))
+                  : (biometric.enabled
+                    ? t('settings.biometricTurnOff')
+                    : t('settings.biometricTurnOn'))}
+              </button>
+            )}
+          </div>
+        )}
+        {biometricError && !showEnableBiometric && <p className="error-text">{biometricError}</p>}
+
+        <h3>{t('settings.changePin')}</h3>
         <div className="form-grid">
           <label className="span-2">
             {t('settings.currentPin')}
@@ -615,6 +724,43 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
             void submitChangePin();
           }}
         />
+      )}
+
+      {showEnableBiometric && biometric && (
+        <ConfirmDialog
+          title={t('settings.biometricEnterPinTitle')}
+          message={t('settings.biometricEnterPin', {platform: biometric.platformLabel})}
+          confirmLabel={t('common.continue')}
+          cancelLabel={t('common.cancel')}
+          busy={biometricBusy}
+          panelClassName="modal-panel modal-panel-pin"
+          onCancel={() => {
+            if (biometricBusy) return;
+            setShowEnableBiometric(false);
+            setBiometricPin('');
+            setBiometricError('');
+          }}
+          onConfirm={() => {
+            void submitEnableBiometric();
+          }}
+        >
+          <PinInput
+            id="settings-biometric-pin"
+            value={biometricPin}
+            onChange={setBiometricPin}
+            onComplete={(completedPin) => {
+              setBiometricPin(completedPin);
+              if (!biometricBusy) {
+                void submitEnableBiometricWithPin(completedPin);
+              }
+            }}
+            hasError={Boolean(biometricError)}
+            ariaLabel={t('lock.pinLabel')}
+            compact
+            autoFocus
+          />
+          {biometricError && <p className="error-text">{biometricError}</p>}
+        </ConfirmDialog>
       )}
 
       {backupPrompt && (

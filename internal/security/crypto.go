@@ -16,18 +16,19 @@ import (
 )
 
 const (
-	dekSize           = 32
-	saltSize          = 16
-	nonceSize         = 12
-	recoveryKeyBytes  = 32
-	argon2Time        = 3
-	argon2MemoryKiB   = 64 * 1024
-	argon2Threads     = 4
-	argon2KeyLength   = 32
-	wrapInfoPIN             = "metaltracker-pin-wrap-v1"
-	wrapInfoRecovery        = "metaltracker-recovery-wrap-v1"
-	wrapInfoRecoveryKeyPIN  = "metaltracker-recovery-key-pin-wrap-v1"
-	wrapInfoBackup          = "metaltracker-backup-v1"
+	dekSize                = 32
+	saltSize               = 16
+	nonceSize              = 12
+	recoveryKeyBytes       = 32
+	argon2Time             = 3
+	argon2MemoryKiB        = 64 * 1024
+	argon2Threads          = 4
+	argon2KeyLength        = 32
+	wrapInfoPIN            = "metaltracker-pin-wrap-v1"
+	wrapInfoRecovery       = "metaltracker-recovery-wrap-v1"
+	wrapInfoRecoveryKeyPIN = "metaltracker-recovery-key-pin-wrap-v1"
+	wrapInfoBiometric      = "metaltracker-biometric-wrap-v1"
+	wrapInfoBackup         = "metaltracker-backup-v1"
 )
 
 var (
@@ -37,6 +38,7 @@ var (
 	ErrVaultExists     = errors.New("vault already exists")
 	ErrVaultMissing    = errors.New("vault does not exist")
 	ErrWeakPIN         = errors.New("PIN must be exactly 6 digits")
+	ErrBiometric       = errors.New("biometric unlock failed")
 )
 
 type VaultMeta struct {
@@ -45,6 +47,9 @@ type VaultMeta struct {
 	WrappedDEKPIN         string `json:"wrappedDekPin"`
 	WrappedDEKRecover     string `json:"wrappedDekRecovery"`
 	WrappedRecoveryKeyPIN string `json:"wrappedRecoveryKeyPin,omitempty"`
+	WrappedDEKBiometric   string `json:"wrappedDekBiometric,omitempty"`
+	BiometricPlatform     string `json:"biometricPlatform,omitempty"`
+	BiometricCredential   string `json:"biometricCredential,omitempty"`
 	ArgonTime             uint32 `json:"argonTime"`
 	ArgonMemory           uint32 `json:"argonMemory"`
 	ArgonThreads          uint8  `json:"argonThreads"`
@@ -214,6 +219,24 @@ func UnwrapRecoveryKeyWithPIN(
 		return nil, ErrInvalidPIN
 	}
 	return recoveryRaw, nil
+}
+
+func WrapDEKWithBiometric(unlockKey []byte, dek []byte) (string, error) {
+	if len(unlockKey) != dekSize {
+		return "", ErrBiometric
+	}
+	return wrapKey(unlockKey, dek, wrapInfoBiometric)
+}
+
+func UnwrapDEKWithBiometric(unlockKey []byte, wrapped string) ([]byte, error) {
+	if len(unlockKey) != dekSize {
+		return nil, ErrBiometric
+	}
+	dek, err := unwrapKey(unlockKey, wrapped, wrapInfoBiometric)
+	if err != nil {
+		return nil, ErrBiometric
+	}
+	return dek, nil
 }
 
 func DeriveBackupKey(recoveryRaw []byte, salt []byte) ([]byte, error) {
