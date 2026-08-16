@@ -27,6 +27,8 @@ func mapError(err error) error {
 		return apperr.New(apperr.CodeVaultMissing, "Vault does not exist")
 	case errors.Is(err, security.ErrWeakPIN):
 		return apperr.New(apperr.CodeWeakPIN, security.ErrWeakPIN.Error())
+	case errors.Is(err, security.ErrBiometric):
+		return apperr.New(apperr.CodeBiometricFailed, "Biometric unlock failed")
 	default:
 		return err
 	}

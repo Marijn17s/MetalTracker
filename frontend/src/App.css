@@ -196,6 +196,10 @@ button, input, select, textarea {
   text-align: center;
 }
 
+.lock-panel .btn-secondary {
+  width: 100%;
+}
+
 .pin-input {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1057,6 +1061,40 @@ input:focus, select:focus, textarea:focus, .search-input:focus {
 .gift-toggle-copy span {
   color: var(--muted);
   font-size: 0.78rem;
+}
+
+.security-preference {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0 1.1rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  margin-bottom: 1.15rem;
+}
+
+.security-preference.is-disabled {
+  opacity: 0.72;
+}
+
+.security-preference-copy {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.security-preference-copy strong {
+  font-size: 0.98rem;
+}
+
+.security-preference-copy span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.security-preference .btn {
+  flex-shrink: 0;
+  min-width: 6.5rem;
 }
 
 .toast-host {

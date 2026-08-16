@@ -147,6 +147,7 @@ func (services *AppServices) RecoverWithKey(recoveryKey string, newPIN string) e
 	services.mu.Lock()
 	defer services.mu.Unlock()
 
+	services.clearBiometricLocked()
 	if err := services.vault.RecoverWithKey(recoveryKey, newPIN); err != nil {
 		return mapError(err)
 	}

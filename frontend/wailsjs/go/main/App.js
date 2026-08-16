@@ -34,6 +34,14 @@ export function DeleteHoldingUnit(arg1) {
   return window['go']['main']['App']['DeleteHoldingUnit'](arg1);
 }
 
+export function DisableBiometricUnlock() {
+  return window['go']['main']['App']['DisableBiometricUnlock']();
+}
+
+export function EnableBiometricUnlock(arg1) {
+  return window['go']['main']['App']['EnableBiometricUnlock'](arg1);
+}
+
 export function ExportRecoveryKey(arg1) {
   return window['go']['main']['App']['ExportRecoveryKey'](arg1);
 }
@@ -48,6 +56,10 @@ export function GetAppVersion() {
 
 export function GetAttachmentBytes(arg1) {
   return window['go']['main']['App']['GetAttachmentBytes'](arg1);
+}
+
+export function GetBiometricStatus() {
+  return window['go']['main']['App']['GetBiometricStatus']();
 }
 
 export function GetDateFormatPattern() {
@@ -184,6 +196,10 @@ export function TouchActivity() {
 
 export function Unlock(arg1) {
   return window['go']['main']['App']['Unlock'](arg1);
+}
+
+export function UnlockWithBiometric() {
+  return window['go']['main']['App']['UnlockWithBiometric']();
 }
 
 export function UpdateHoldingUnit(arg1) {

@@ -15,6 +15,9 @@ const KNOWN_CODES = new Set([
   'cancelled',
   'internal',
   'update_unavailable',
+  'biometric_unavailable',
+  'biometric_stale',
+  'biometric_failed',
 ]);
 
 const CODE_KEYS: Record<string, TranslationKey> = {
@@ -31,6 +34,9 @@ const CODE_KEYS: Record<string, TranslationKey> = {
   validation: 'errors.validation',
   internal: 'errors.internal',
   update_unavailable: 'errors.update_unavailable',
+  biometric_unavailable: 'errors.biometric_unavailable',
+  biometric_stale: 'errors.biometric_stale',
+  biometric_failed: 'errors.biometric_failed',
 };
 
 function codeMessage(code: string): string {
@@ -179,6 +185,18 @@ export function formatAppError(error: unknown): string {
       return message;
     }
     return codeMessage('validation');
+  }
+
+  // Surface short biometric backend details while keeping a stable fallback.
+  if (parsed.code === 'biometric_failed') {
+    const message = formatUserMessage(parsed.message);
+    if (message && !looksTechnical(message) && !message.toLowerCase().includes('keychain status')) {
+      return message;
+    }
+    if (message && message.toLowerCase().includes('keychain status')) {
+      return message;
+    }
+    return codeMessage('biometric_failed');
   }
 
   return codeMessage(parsed.code);

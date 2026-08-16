@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Restricted entitlements. The signed binary is killed at launch unless
+	     Contents/embedded.provisionprofile authorizes this App ID. -->
+	<key>com.apple.application-identifier</key>
+	<string>2A6879P2X5.com.marijn17s.metaltracker</string>
+	<key>com.apple.developer.team-identifier</key>
+	<string>2A6879P2X5</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>2A6879P2X5.com.marijn17s.metaltracker</string>
+	</array>
+</dict>
+</plist>

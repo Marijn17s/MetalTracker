@@ -1,23 +1,30 @@
 import {FormEvent, useEffect, useRef, useState} from 'react';
 import {Check, Copy} from 'lucide-react';
 import {
+  GetBiometricStatus,
   RecoverWithKey,
   SaveRecoveryKitFromKey,
   SetupVault,
   Unlock,
+  UnlockWithBiometric,
   VaultExists,
 } from '../../wailsjs/go/main/App';
 import {useLocale} from '../i18n/LocaleContext';
+import {BiometricStatus} from '../types';
 import {formatAppError, isUserCancelled} from '../utils/errors';
 import {isCompletePin, PinInput} from './PinInput';
 
 interface LockScreenProps {
   onUnlocked: () => void;
+  /** When true, request biometrics once on first unlock view (cold start). */
+  autoPromptBiometric?: boolean;
 }
 
 type Mode = 'loading' | 'setup' | 'unlock' | 'recover' | 'recoveryShown';
 
-export function LockScreen({onUnlocked}: LockScreenProps) {
+const minimumBackgroundDurationMilliseconds = 500;
+
+export function LockScreen({onUnlocked, autoPromptBiometric = false}: LockScreenProps) {
   const {t} = useLocale();
   const [mode, setMode] = useState<Mode>('loading');
   const [pin, setPin] = useState('');
@@ -28,16 +35,29 @@ export function LockScreen({onUnlocked}: LockScreenProps) {
   const [busy, setBusy] = useState(false);
   const [shownRecoveryKey, setShownRecoveryKey] = useState('');
   const [copied, setCopied] = useState(false);
+  const [biometric, setBiometric] = useState<BiometricStatus | null>(null);
+  const [biometricBusy, setBiometricBusy] = useState(false);
   const confirmPinContainerRef = useRef<HTMLLabelElement | null>(null);
   const busyRef = useRef(false);
+  const biometricBusyRef = useRef(false);
   const pinRef = useRef('');
   const recoveryKeyRef = useRef('');
+  const startupPromptedRef = useRef(false);
+  const backgroundedAtRef = useRef<number | null>(null);
+  const tryBiometricUnlockRef = useRef<() => Promise<void>>(async () => undefined);
 
   useEffect(() => {
     VaultExists()
       .then((exists) => setMode(exists ? 'unlock' : 'setup'))
       .catch(() => setMode('setup'));
   }, []);
+
+  useEffect(() => {
+    if (mode !== 'unlock') return;
+    GetBiometricStatus()
+      .then((status) => setBiometric(status as BiometricStatus))
+      .catch(() => setBiometric(null));
+  }, [mode]);
 
   useEffect(() => {
     if (!copied) return;
@@ -50,12 +70,94 @@ export function LockScreen({onUnlocked}: LockScreenProps) {
   }, [busy]);
 
   useEffect(() => {
+    biometricBusyRef.current = biometricBusy;
+  }, [biometricBusy]);
+
+  useEffect(() => {
     pinRef.current = pin;
   }, [pin]);
 
   useEffect(() => {
     recoveryKeyRef.current = recoveryKey;
   }, [recoveryKey]);
+
+  async function tryBiometricUnlock() {
+    if (busyRef.current || biometricBusyRef.current) return;
+    setError('');
+    setBiometricBusy(true);
+    try {
+      await UnlockWithBiometric();
+      onUnlocked();
+    } catch (err) {
+      if (!isUserCancelled(err)) {
+        setError(formatAppError(err));
+        GetBiometricStatus()
+          .then((status) => setBiometric(status as BiometricStatus))
+          .catch(() => setBiometric(null));
+      }
+    } finally {
+      setBiometricBusy(false);
+    }
+  }
+
+  tryBiometricUnlockRef.current = tryBiometricUnlock;
+
+  // Cold start only: prompt once when the unlock screen first becomes ready.
+  useEffect(() => {
+    if (mode !== 'unlock' || !biometric?.enabled || !autoPromptBiometric) {
+      return;
+    }
+    if (startupPromptedRef.current) {
+      return;
+    }
+    startupPromptedRef.current = true;
+    void tryBiometricUnlockRef.current();
+  }, [mode, biometric?.enabled, autoPromptBiometric]);
+
+  // After the window was in the background, prompt once on return while locked.
+  useEffect(() => {
+    if (mode !== 'unlock' || !biometric?.enabled) {
+      return;
+    }
+
+    function markBackground() {
+      if (backgroundedAtRef.current === null) {
+        backgroundedAtRef.current = Date.now();
+      }
+    }
+
+    function maybePromptOnForeground() {
+      const backgroundedAt = backgroundedAtRef.current;
+      if (backgroundedAt === null) {
+        return;
+      }
+      if (document.visibilityState === 'hidden') {
+        return;
+      }
+      backgroundedAtRef.current = null;
+      if (Date.now() - backgroundedAt < minimumBackgroundDurationMilliseconds) {
+        return;
+      }
+      void tryBiometricUnlockRef.current();
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === 'hidden') {
+        markBackground();
+        return;
+      }
+      maybePromptOnForeground();
+    }
+
+    window.addEventListener('blur', markBackground);
+    window.addEventListener('focus', maybePromptOnForeground);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', markBackground);
+      window.removeEventListener('focus', maybePromptOnForeground);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [mode, biometric?.enabled]);
 
   async function submitSetup(setupPin: string, setupConfirmPin: string) {
     if (busyRef.current) return;
@@ -81,7 +183,7 @@ export function LockScreen({onUnlocked}: LockScreenProps) {
   }
 
   async function submitUnlock(unlockPin: string) {
-    if (busyRef.current) return;
+    if (busyRef.current || biometricBusyRef.current) return;
     setError('');
     if (!isCompletePin(unlockPin)) {
       setError(t('lock.pinExact'));
@@ -206,6 +308,8 @@ export function LockScreen({onUnlocked}: LockScreenProps) {
     mode === 'setup' ? t('lock.setupBody') :
       mode === 'recover' ? t('lock.recoverBody') :
         t('lock.unlockBody');
+  const platformLabel = biometric?.platformLabel || t('lock.biometricFallback');
+  const unlockDisabled = busy || biometricBusy || !isCompletePin(pin);
 
   return (
     <div className="lock-screen">
@@ -254,6 +358,9 @@ export function LockScreen({onUnlocked}: LockScreenProps) {
 
         {mode === 'unlock' && (
           <form className="stack" onSubmit={handleUnlock}>
+            {biometricBusy && biometric?.enabled && (
+              <p className="muted small">{t('lock.biometricBusy', {platform: platformLabel})}</p>
+            )}
             <label>
               {t('lock.pinLabel')}
               <PinInput
@@ -263,18 +370,31 @@ export function LockScreen({onUnlocked}: LockScreenProps) {
                 onComplete={(completedPin) => {
                   void submitUnlock(completedPin);
                 }}
-                disabled={busy}
+                disabled={busy || biometricBusy}
                 autoFocus
                 hasError={Boolean(error)}
                 ariaLabel={t('lock.pinLabel')}
               />
             </label>
-            <button className="btn btn-primary" type="submit" disabled={busy || !isCompletePin(pin)}>
+            <button className="btn btn-primary" type="submit" disabled={unlockDisabled}>
               {t('lock.unlock')}
             </button>
+            {biometric?.enabled && (
+              <button
+                className="btn btn-secondary"
+                type="button"
+                disabled={busy || biometricBusy}
+                onClick={() => {
+                  void tryBiometricUnlock();
+                }}
+              >
+                {t('lock.useBiometric', {platform: platformLabel})}
+              </button>
+            )}
             <button
               className="btn btn-ghost"
               type="button"
+              disabled={busy || biometricBusy}
               onClick={() => {
                 setError('');
                 setMode('recover');

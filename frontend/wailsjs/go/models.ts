@@ -938,3 +938,28 @@ export namespace security {
 
 }
 
+export namespace service {
+	
+	export class BiometricStatus {
+	    available: boolean;
+	    enabled: boolean;
+	    platform: string;
+	    platformLabel: string;
+	    canEnroll: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new BiometricStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.available = source["available"];
+	        this.enabled = source["enabled"];
+	        this.platform = source["platform"];
+	        this.platformLabel = source["platformLabel"];
+	        this.canEnroll = source["canEnroll"];
+	    }
+	}
+
+}
+

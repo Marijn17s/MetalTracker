@@ -63,6 +63,22 @@ func (application *App) ChangePIN(currentPIN string, newPIN string) error {
 	return application.services.ChangePIN(currentPIN, newPIN)
 }
 
+func (application *App) GetBiometricStatus() (service.BiometricStatus, error) {
+	return application.services.GetBiometricStatus()
+}
+
+func (application *App) EnableBiometricUnlock(pin string) error {
+	return application.services.EnableBiometricUnlock(pin)
+}
+
+func (application *App) DisableBiometricUnlock() error {
+	return application.services.DisableBiometricUnlock()
+}
+
+func (application *App) UnlockWithBiometric() error {
+	return application.services.UnlockWithBiometric()
+}
+
 func (application *App) TouchActivity() {
 	application.services.TouchActivity()
 }

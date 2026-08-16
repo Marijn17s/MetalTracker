@@ -47,6 +47,7 @@ function AppShell() {
   const [startupUpdateBusy, setStartupUpdateBusy] = useState(false);
   const [startupUpdateProgress, setStartupUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
   const [startupUpdateError, setStartupUpdateError] = useState('');
+  const [biometricAutoPrompt, setBiometricAutoPrompt] = useState(true);
 
   useEffect(() => {
     setFormatLocale(intl);
@@ -187,10 +188,16 @@ function AppShell() {
   }
 
   if (!unlocked) {
-    return <LockScreen onUnlocked={() => {
-      setUnlocked(true);
-      setView('dashboard');
-    }} />;
+    return (
+      <LockScreen
+        autoPromptBiometric={biometricAutoPrompt}
+        onUnlocked={() => {
+          setUnlocked(true);
+          setBiometricAutoPrompt(false);
+          setView('dashboard');
+        }}
+      />
+    );
   }
 
   return (

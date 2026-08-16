@@ -13,6 +13,14 @@ export interface SetupResult {
   recoveryKey: string;
 }
 
+export interface BiometricStatus {
+  available: boolean;
+  enabled: boolean;
+  platform: string;
+  platformLabel: string;
+  canEnroll: boolean;
+}
+
 export interface BackupManifest {
   formatVersion: number;
   createdAt: string;

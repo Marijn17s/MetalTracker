@@ -7,20 +7,23 @@ import (
 )
 
 const (
-	CodeInvalidPIN        = "invalid_pin"
-	CodeVaultLocked       = "vault_locked"
-	CodeVaultExists       = "vault_exists"
-	CodeVaultMissing      = "vault_missing"
-	CodeWeakPIN           = "weak_pin"
-	CodeInvalidRecovery   = "invalid_recovery"
-	CodePriceUnavailable  = "price_unavailable"
-	CodePriceStale        = "price_stale"
-	CodeInvalidAPIKey     = "invalid_api_key"
-	CodeNotFound          = "not_found"
-	CodeValidation        = "validation"
-	CodeCancelled         = "cancelled"
-	CodeInternal          = "internal"
-	CodeUpdateUnavailable = "update_unavailable"
+	CodeInvalidPIN           = "invalid_pin"
+	CodeVaultLocked          = "vault_locked"
+	CodeVaultExists          = "vault_exists"
+	CodeVaultMissing         = "vault_missing"
+	CodeWeakPIN              = "weak_pin"
+	CodeInvalidRecovery      = "invalid_recovery"
+	CodePriceUnavailable     = "price_unavailable"
+	CodePriceStale           = "price_stale"
+	CodeInvalidAPIKey        = "invalid_api_key"
+	CodeNotFound             = "not_found"
+	CodeValidation           = "validation"
+	CodeCancelled            = "cancelled"
+	CodeInternal             = "internal"
+	CodeUpdateUnavailable    = "update_unavailable"
+	CodeBiometricUnavailable = "biometric_unavailable"
+	CodeBiometricStale       = "biometric_stale"
+	CodeBiometricFailed      = "biometric_failed"
 )
 
 // Error is a stable, UI-parseable application error: "code: message".
@@ -102,7 +105,7 @@ func Split(text string) (code string, message string, ok bool) {
 	case CodeInvalidPIN, CodeVaultLocked, CodeVaultExists, CodeVaultMissing,
 		CodeWeakPIN, CodeInvalidRecovery, CodePriceUnavailable, CodePriceStale,
 		CodeInvalidAPIKey, CodeNotFound, CodeValidation, CodeCancelled, CodeInternal,
-		CodeUpdateUnavailable:
+		CodeUpdateUnavailable, CodeBiometricUnavailable, CodeBiometricStale, CodeBiometricFailed:
 		return code, message, true
 	default:
 		return "", text, false
