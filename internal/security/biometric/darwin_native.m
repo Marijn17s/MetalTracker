@@ -7,11 +7,10 @@
 static NSString *const mtKeychainService = @"com.marijn17s.metaltracker.biometric";
 static NSString *const mtKeychainAccount = @"vault-unlock-key";
 
-// The data protection keychain only accepts items from binaries that carry a
-// real signing identity. Ad-hoc signed development builds have no Team ID, so
-// biometric unlock is reported as unavailable there instead of degrading to a
-// weaker storage mechanism.
-static BOOL mtHasSigningIdentity(void) {
+// The data protection keychain only accepts biometry-bound items from binaries
+// that carry keychain-access-groups. That entitlement is restricted: without a
+// matching embedded.provisionprofile, macOS kills the process at launch.
+static BOOL mtHasKeychainAccessGroup(void) {
 	SecCodeRef selfCode = NULL;
 	if (SecCodeCopySelf(kSecCSDefaultFlags, &selfCode) != errSecSuccess) {
 		return NO;
@@ -24,10 +23,14 @@ static BOOL mtHasSigningIdentity(void) {
 		return NO;
 	}
 
-	CFTypeRef teamIdentifier = CFDictionaryGetValue(signingInformation, kSecCodeInfoTeamIdentifier);
-	BOOL hasTeamIdentifier = teamIdentifier != NULL && CFGetTypeID(teamIdentifier) == CFStringGetTypeID();
+	BOOL hasGroup = NO;
+	CFDictionaryRef entitlements = CFDictionaryGetValue(signingInformation, kSecCodeInfoEntitlementsDict);
+	if (entitlements != NULL && CFGetTypeID(entitlements) == CFDictionaryGetTypeID()) {
+		CFArrayRef groups = CFDictionaryGetValue(entitlements, CFSTR("keychain-access-groups"));
+		hasGroup = groups != NULL && CFGetTypeID(groups) == CFArrayGetTypeID() && CFArrayGetCount(groups) > 0;
+	}
 	CFRelease(signingInformation);
-	return hasTeamIdentifier;
+	return hasGroup;
 }
 
 static NSMutableDictionary *mtBaseQuery(void) {
@@ -40,21 +43,23 @@ static NSMutableDictionary *mtBaseQuery(void) {
 }
 
 int mtBiometricAvailable(void) {
-	if (!mtHasSigningIdentity()) {
+	if (!mtHasKeychainAccessGroup()) {
 		return 0;
 	}
 
-	LAContext *context = [[LAContext alloc] init];
-	NSError *error = nil;
-	BOOL canEvaluate = [context canEvaluatePolicy:LAPolicyDeviceOwnerAuthenticationWithBiometrics error:&error];
-	return canEvaluate ? 1 : 0;
+	@autoreleasepool {
+		LAContext *context = [[LAContext alloc] init];
+		NSError *error = nil;
+		BOOL canEvaluate = [context canEvaluatePolicy:LAPolicyDeviceOwnerAuthenticationWithBiometrics error:&error];
+		return canEvaluate ? 1 : 0;
+	}
 }
 
 int mtBiometricStore(const uint8_t *key, size_t keyLength) {
 	if (key == NULL || keyLength == 0) {
 		return errSecParam;
 	}
-	if (!mtHasSigningIdentity()) {
+	if (!mtHasKeychainAccessGroup()) {
 		return errSecMissingEntitlement;
 	}
 
@@ -72,14 +77,23 @@ int mtBiometricStore(const uint8_t *key, size_t keyLength) {
 			return errSecNotAvailable;
 		}
 
+		NSData *keyData = [NSData dataWithBytes:key length:keyLength];
 		SecItemDelete((__bridge CFDictionaryRef)mtBaseQuery());
 
 		NSMutableDictionary *query = mtBaseQuery();
-		query[(__bridge id)kSecValueData] = [NSData dataWithBytes:key length:keyLength];
+		query[(__bridge id)kSecValueData] = keyData;
 		query[(__bridge id)kSecAttrAccessControl] = (__bridge id)accessControl;
 		query[(__bridge id)kSecAttrSynchronizable] = @NO;
 
 		OSStatus status = SecItemAdd((__bridge CFDictionaryRef)query, NULL);
+		if (status == errSecDuplicateItem) {
+			status = SecItemUpdate(
+				(__bridge CFDictionaryRef)mtBaseQuery(),
+				(__bridge CFDictionaryRef)@{
+					(__bridge id)kSecValueData: keyData,
+					(__bridge id)kSecAttrAccessControl: (__bridge id)accessControl,
+				});
+		}
 		CFRelease(accessControl);
 		return (int)status;
 	}
@@ -89,7 +103,7 @@ int mtBiometricLoad(const char *prompt, uint8_t *out, size_t outCapacity, size_t
 	if (out == NULL || outLength == NULL) {
 		return errSecParam;
 	}
-	if (!mtHasSigningIdentity()) {
+	if (!mtHasKeychainAccessGroup()) {
 		return errSecMissingEntitlement;
 	}
 

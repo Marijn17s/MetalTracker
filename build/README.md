@@ -19,6 +19,8 @@ The directory contains the following files:
 
 - `Info.plist` - the main plist file used for Mac builds. It is used when building using `wails build`.
 - `Info.dev.plist` - same as the main plist file but used when building using `wails dev`.
+- `entitlements.plist` - Keychain Sharing entitlements used by `sign-app.sh` and release CI.
+- `sign-app.sh` - embeds a provisioning profile and Developer ID-signs the `.app`.
 
 ## Windows
 

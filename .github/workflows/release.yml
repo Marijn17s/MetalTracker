@@ -186,14 +186,17 @@ jobs:
       - name: Sign macOS application
         if: matrix.goos == 'darwin'
         shell: bash
+        env:
+          MACOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.MACOS_PROVISIONING_PROFILE_BASE64 }}
         run: |
-          codesign \
-            --force \
-            --timestamp \
-            --options runtime \
-            --sign "$MACOS_SIGNING_IDENTITY" \
-            build/bin/MetalTracker.app
-          codesign --verify --deep --strict --verbose=2 build/bin/MetalTracker.app
+          if [ -z "$MACOS_PROVISIONING_PROFILE_BASE64" ]; then
+            echo "MACOS_PROVISIONING_PROFILE_BASE64 secret is required for Touch ID keychain access" >&2
+            exit 1
+          fi
+          PROFILE_PATH="$RUNNER_TEMP/MetalTracker.provisionprofile"
+          printf '%s' "$MACOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+          export MACOS_PROVISIONING_PROFILE="$PROFILE_PATH"
+          bash build/darwin/sign-app.sh build/bin/MetalTracker.app
 
       - name: Install DMG packaging dependencies
         if: matrix.goos == 'darwin'

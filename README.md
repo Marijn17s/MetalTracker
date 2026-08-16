@@ -52,7 +52,17 @@ sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
 wails build -platform linux/amd64 -tags webkit2_41
 ```
 
-macOS code signing / notarization is optional and not required for local builds.
+macOS code signing / notarization is optional for a local `wails build`. Touch ID
+unlock needs a Developer ID (or Mac Development) provisioning profile for App ID
+`com.marijn17s.metaltracker` with Keychain Sharing enabled. After `wails build`:
+
+```bash
+# copy the downloaded profile to build/darwin/ first
+bash build/darwin/sign-app.sh
+```
+
+Release CI expects secret `MACOS_PROVISIONING_PROFILE_BASE64` (base64 of that
+Developer ID profile) in addition to the existing signing / notarization secrets.
 
 ## Install (releases)
 

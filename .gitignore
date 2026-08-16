@@ -123,6 +123,7 @@ Temporary Items
 *.key
 *.p12
 *.pfx
+*.provisionprofile
 secrets.*
 credentials.*
 *.secret
