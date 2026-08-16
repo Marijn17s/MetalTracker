@@ -46,7 +46,7 @@ func (services *AppServices) EnableBiometricUnlock(pin string) error {
 	}
 	provider := biometric.Default()
 	if !provider.Available() {
-		return apperr.New(apperr.CodeBiometricUnavailable, "Biometric unlock is not available on this device")
+		return apperr.New(apperr.CodeBiometricUnavailable, "Biometric unlock is not available right now")
 	}
 	if err := services.vault.VerifyPIN(pin); err != nil {
 		return mapError(err)
@@ -90,7 +90,7 @@ func (services *AppServices) UnlockWithBiometric() error {
 
 	provider := biometric.Default()
 	if !provider.Available() {
-		return apperr.New(apperr.CodeBiometricUnavailable, "Biometric unlock is not available on this device")
+		return apperr.New(apperr.CodeBiometricUnavailable, "Biometric unlock is not available right now")
 	}
 
 	prompt := "Unlock MetalTracker"
@@ -145,7 +145,7 @@ func mapBiometricError(err error) error {
 	case errors.Is(err, biometric.ErrCancelled):
 		return apperr.Cancelled()
 	case errors.Is(err, biometric.ErrUnavailable):
-		return apperr.New(apperr.CodeBiometricUnavailable, "Biometric unlock is not available on this device")
+		return apperr.New(apperr.CodeBiometricUnavailable, "Biometric unlock is not available right now")
 	case errors.Is(err, biometric.ErrStaleEnrollment), errors.Is(err, biometric.ErrNotEnrolled):
 		return apperr.New(apperr.CodeBiometricStale, "Biometric unlock needs to be set up again")
 	case errors.Is(err, biometric.ErrFailed):

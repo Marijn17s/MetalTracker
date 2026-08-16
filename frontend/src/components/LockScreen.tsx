@@ -22,6 +22,8 @@ interface LockScreenProps {
 
 type Mode = 'loading' | 'setup' | 'unlock' | 'recover' | 'recoveryShown';
 
+const minimumBackgroundDurationMilliseconds = 500;
+
 export function LockScreen({onUnlocked, autoPromptBiometric = false}: LockScreenProps) {
   const {t} = useLocale();
   const [mode, setMode] = useState<Mode>('loading');
@@ -41,7 +43,7 @@ export function LockScreen({onUnlocked, autoPromptBiometric = false}: LockScreen
   const pinRef = useRef('');
   const recoveryKeyRef = useRef('');
   const startupPromptedRef = useRef(false);
-  const sawBackgroundRef = useRef(false);
+  const backgroundedAtRef = useRef<number | null>(null);
   const tryBiometricUnlockRef = useRef<() => Promise<void>>(async () => undefined);
 
   useEffect(() => {
@@ -119,17 +121,23 @@ export function LockScreen({onUnlocked, autoPromptBiometric = false}: LockScreen
     }
 
     function markBackground() {
-      sawBackgroundRef.current = true;
+      if (backgroundedAtRef.current === null) {
+        backgroundedAtRef.current = Date.now();
+      }
     }
 
     function maybePromptOnForeground() {
-      if (!sawBackgroundRef.current) {
+      const backgroundedAt = backgroundedAtRef.current;
+      if (backgroundedAt === null) {
         return;
       }
       if (document.visibilityState === 'hidden') {
         return;
       }
-      sawBackgroundRef.current = false;
+      backgroundedAtRef.current = null;
+      if (Date.now() - backgroundedAt < minimumBackgroundDurationMilliseconds) {
+        return;
+      }
       void tryBiometricUnlockRef.current();
     }
 

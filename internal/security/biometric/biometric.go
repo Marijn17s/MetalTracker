@@ -29,7 +29,7 @@ type Status struct {
 // Credential holds non-secret enrollment metadata persisted in vault.meta.json.
 type Credential struct {
 	Platform string
-	// Payload is platform-specific (empty for macOS Keychain; credential id + salt for Windows).
+	// Payload is platform-specific (empty for macOS Keychain; protected-key metadata for Windows).
 	Payload []byte
 }
 

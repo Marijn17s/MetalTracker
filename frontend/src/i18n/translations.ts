@@ -168,7 +168,7 @@ const english = {
   'settings.security': 'Security',
   'settings.biometricTitle': 'Unlock with {platform}',
   'settings.biometricBody': 'Skip typing your PIN after the vault locks. You can cancel the prompt and use your PIN instead.',
-  'settings.biometricUnavailable': '{platform} is not available on this Mac.',
+  'settings.biometricUnavailable': '{platform} is not available right now.',
   'settings.biometricOn': 'On',
   'settings.biometricOff': 'Off',
   'settings.biometricTurnOn': 'Turn on',
@@ -460,7 +460,7 @@ const english = {
   'errors.validation': 'Please check your input.',
   'errors.internal': 'Something went wrong.',
   'errors.update_unavailable': 'Failed to install update right now.',
-  'errors.biometric_unavailable': 'Biometric unlock is not available on this device.',
+  'errors.biometric_unavailable': 'Biometric unlock is not available right now.',
   'errors.biometric_stale': 'Biometric unlock needs to be set up again.',
   'errors.biometric_failed': 'Biometric authentication failed.',
 } as const;
