@@ -19,16 +19,17 @@ if [ ! -f "${provisioning_profile_path}" ]; then
 	echo "provisioning profile not found: ${provisioning_profile_path}" >&2
 	echo "Register App ID com.marijn17s.metaltracker with Keychain Sharing," >&2
 	echo "download a Developer ID profile, and either copy it to" >&2
-	echo "build/darwin/MetalTracker.provisionprofile or set MACOS_PROVISIONING_PROFILE." >&2
+	echo "build/darwin/MetalTracker_CI_provisioning_profile.provisionprofile or set MACOS_PROVISIONING_PROFILE." >&2
 	exit 1
 fi
 
+# LibreSSL uses /CN=.../OU=...; OpenSSL 3 (GitHub runners) uses CN=..., OU=...
 profile_certificate_name="$(
 	security cms -D -i "${provisioning_profile_path}" |
 		plutil -extract DeveloperCertificates.0 raw -o - - |
 		base64 -D |
-		openssl x509 -inform DER -noout -subject |
-		sed -n 's/.*CN=\([^/]*\).*/\1/p'
+		openssl x509 -inform DER -noout -subject -nameopt multiline |
+		sed -n 's/^[[:space:]]*commonName[[:space:]]*=[[:space:]]*//p'
 )"
 if [ "${signing_identity}" != "${profile_certificate_name}" ]; then
 	echo "signing identity does not match the embedded profile certificate" >&2
