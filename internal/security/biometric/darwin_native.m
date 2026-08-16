@@ -1,3 +1,5 @@
+//go:build darwin && cgo
+
 #include "darwin_native.h"
 
 #include <Foundation/Foundation.h>
