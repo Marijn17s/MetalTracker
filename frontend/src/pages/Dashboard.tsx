@@ -63,7 +63,7 @@ export function Dashboard({onNavigate}: DashboardProps) {
   const [history, setHistory] = useState<PortfolioHistoryPoint[]>([]);
   const [allocation, setAllocation] = useState<AllocationBreakdown | null>(null);
   const [averageCosts, setAverageCosts] = useState<MetalAverageCost[]>([]);
-  const [spotPriceUnit, setSpotPriceUnit] = useState<SpotPriceUnit>('troy_oz');
+  const [spotPriceUnit, setSpotPriceUnit] = useState<SpotPriceUnit>('kilogram');
   const [error, setError] = useState('');
   const [preset, setPreset] = useState<RangePreset>('12m');
   const initialRange = resolvePresetRange('12m');
@@ -88,7 +88,7 @@ export function Dashboard({onNavigate}: DashboardProps) {
     GetSettings()
       .then((settings) => {
         const loaded = settings as AppSettings;
-        setSpotPriceUnit(loaded.spotPriceUnit || 'troy_oz');
+        setSpotPriceUnit(loaded.spotPriceUnit || 'kilogram');
       })
       .catch(() => undefined);
   }, []);

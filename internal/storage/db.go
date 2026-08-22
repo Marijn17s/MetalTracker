@@ -179,7 +179,7 @@ func migrateV1(conn *sql.DB) error {
 		"metalprice_api_key": "",
 		"middleman_base_url": domain.DefaultMiddlemanBaseURL,
 		"auto_lock_minutes":  "15",
-		"spot_price_unit":    "troy_oz",
+		"spot_price_unit":    string(domain.SpotPriceUnitKilogram),
 		"ui_theme":           "dark",
 	}
 	for key, value := range defaults {

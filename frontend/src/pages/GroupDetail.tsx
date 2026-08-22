@@ -35,7 +35,7 @@ interface GroupDetailProps {
 export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChanged}: GroupDetailProps) {
   const {t} = useLocale();
   const [units, setUnits] = useState<UnitValuation[]>([]);
-  const [spotPriceUnit, setSpotPriceUnit] = useState<SpotPriceUnit>('troy_oz');
+  const [spotPriceUnit, setSpotPriceUnit] = useState<SpotPriceUnit>('kilogram');
   const [error, setError] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showBulkSell, setShowBulkSell] = useState(false);
@@ -62,7 +62,7 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
   useEffect(() => {
     load();
     GetSettings()
-      .then((settings) => setSpotPriceUnit((settings.spotPriceUnit as SpotPriceUnit) || 'troy_oz'))
+      .then((settings) => setSpotPriceUnit((settings.spotPriceUnit as SpotPriceUnit) || 'kilogram'))
       .catch(() => undefined);
   }, [productKey]);
 

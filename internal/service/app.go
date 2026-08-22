@@ -297,7 +297,7 @@ func (services *AppServices) UpdateSettings(settings domain.AppSettings) error {
 		return apperr.Validation("unsupported spot price unit")
 	}
 	if settings.SpotPriceUnit == "" {
-		settings.SpotPriceUnit = domain.SpotPriceUnitTroyOz
+		settings.SpotPriceUnit = domain.SpotPriceUnitKilogram
 	}
 	if settings.AutoLockMinutes <= 0 {
 		settings.AutoLockMinutes = 15

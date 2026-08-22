@@ -95,7 +95,7 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
         const loaded = result as AppSettings;
         setSettings({
           ...loaded,
-          spotPriceUnit: loaded.spotPriceUnit || 'troy_oz',
+          spotPriceUnit: loaded.spotPriceUnit || 'kilogram',
           uiTheme: loaded.uiTheme || 'dark',
           skippedUpdateVersion: loaded.skippedUpdateVersion || '',
         });
@@ -379,7 +379,7 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
           <label>
             {t('settings.spotUnit')}
             <select
-              value={settings.spotPriceUnit || 'troy_oz'}
+              value={settings.spotPriceUnit || 'kilogram'}
               onChange={(event) => setSettings({
                 ...settings,
                 spotPriceUnit: event.target.value as SpotPriceUnit,

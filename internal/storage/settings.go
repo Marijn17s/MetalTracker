@@ -13,7 +13,7 @@ func (database *DB) GetSettings() (domain.AppSettings, error) {
 		PriceSource:      domain.PriceSourceMiddleman,
 		MiddlemanBaseURL: domain.DefaultMiddlemanBaseURL,
 		AutoLockMinutes:  15,
-		SpotPriceUnit:    domain.SpotPriceUnitTroyOz,
+		SpotPriceUnit:    domain.SpotPriceUnitKilogram,
 		UITheme:          domain.UIThemeDark,
 	}
 	rows, err := database.conn.Query(`SELECT key, value FROM settings`)
@@ -60,7 +60,7 @@ func (database *DB) GetSettings() (domain.AppSettings, error) {
 
 func (database *DB) UpdateSettings(settings domain.AppSettings) error {
 	if settings.SpotPriceUnit == "" {
-		settings.SpotPriceUnit = domain.SpotPriceUnitTroyOz
+		settings.SpotPriceUnit = domain.SpotPriceUnitKilogram
 	}
 	if settings.UITheme == "" {
 		settings.UITheme = domain.UIThemeDark

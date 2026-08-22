@@ -107,7 +107,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
   const [salePrice, setSalePrice] = useState(0);
   const [editForm, setEditForm] = useState<EditFormState | null>(null);
   const [busy, setBusy] = useState(false);
-  const [spotPriceUnit, setSpotPriceUnit] = useState<SpotPriceUnit>('troy_oz');
+  const [spotPriceUnit, setSpotPriceUnit] = useState<SpotPriceUnit>('kilogram');
 
   function load() {
     GetUnit(unitId)
@@ -123,7 +123,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
   useEffect(() => {
     load();
     GetSettings()
-      .then((settings) => setSpotPriceUnit((settings.spotPriceUnit as SpotPriceUnit) || 'troy_oz'))
+      .then((settings) => setSpotPriceUnit((settings.spotPriceUnit as SpotPriceUnit) || 'kilogram'))
       .catch(() => undefined);
   }, [unitId]);
 
