@@ -112,6 +112,7 @@ const english = {
   'holdings.clearFilters': 'Clear filters',
   'holdings.groupCount': '{count} groups',
   'holdings.heldCount': '{count} held',
+  'holdings.unitAndTotalWeight': '{count} × {unitWeight} ({totalWeight})',
   'holdings.unrealized': 'Unrealized {amount}',
   'holdings.unknownBrand': 'Unknown brand',
 

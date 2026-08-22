@@ -6,7 +6,6 @@ import {useLocale} from '../i18n/LocaleContext';
 import {Form, GroupedHolding, MetalSymbol} from '../types';
 import {formatAppError} from '../utils/errors';
 import {
-  formatFineWeight,
   formatMoney,
   formatPercent,
   formatWeight,
@@ -226,9 +225,13 @@ export function Holdings({onOpenGroup}: HoldingsProps) {
                   {group.productName || `${metalLabel(group.metal)} ${formLabel(group.form)}`}
                 </h3>
                 <p className="muted">
-                  {metalLabel(group.metal)} - {formLabel(group.form)} - {formatWeight(group.totalWeightGrams || 0)} -{' '}
-                  {formatFineWeight(group.totalFineWeightGrams || 0)} -{' '}
-                  {group.brand || t('holdings.unknownBrand')} - {t('holdings.heldCount', {count: group.heldCount})}
+                  {metalLabel(group.metal)} - {formLabel(group.form)} -{' '}
+                  {t('holdings.unitAndTotalWeight', {
+                    count: group.heldCount,
+                    unitWeight: formatWeight(group.weightGrams || 0),
+                    totalWeight: formatWeight(group.totalWeightGrams || 0),
+                  })}{' '}
+                  - {group.brand || t('holdings.unknownBrand')} - {t('holdings.heldCount', {count: group.heldCount})}
                 </p>
               </div>
               <div className="holding-metrics">

@@ -13,7 +13,6 @@ import {formatAppError} from '../utils/errors';
 import {
   costPerSpotUnit,
   formatDate,
-  formatFineWeight,
   formatMoney,
   formatPercent,
   formatWeight,
@@ -69,7 +68,6 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
   const sample = units[0];
   const anyApproximate = units.some((unit) => unit.valuationApproximate);
   const totalWeightGrams = units.reduce((sum, unit) => sum + (unit.weightGrams || 0), 0);
-  const totalFineWeight = units.reduce((sum, unit) => sum + (unit.fineWeightGrams || 0), 0);
   const heldUnits = units.filter((unit) => unit.status === 'held');
   const paidHeldUnits = heldUnits.filter((unit) => !unit.isGift);
   const paidUnits = units.filter((unit) => !unit.isGift);
@@ -197,8 +195,13 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
           </h1>
           {sample && (
             <p className="muted">
-              {metalLabel(sample.metal)} - {formLabel(sample.form)} - {formatWeight(totalWeightGrams)} -{' '}
-              {formatFineWeight(totalFineWeight)} - {sample.brand || t('common.unknownBrand')}
+              {metalLabel(sample.metal)} - {formLabel(sample.form)} -{' '}
+              {t('holdings.unitAndTotalWeight', {
+                count: units.length,
+                unitWeight: formatWeight(sample.weightGrams || 0),
+                totalWeight: formatWeight(totalWeightGrams),
+              })}{' '}
+              - {sample.brand || t('common.unknownBrand')}
               {sample.condition ? ` - ${sample.condition}` : ''}
               {sample.mintageYear ? ` - ${sample.mintageYear}` : ''}
             </p>
@@ -303,7 +306,7 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
                     {t('group.bought')} {formatDate(unit.purchasedAt)}
                     {unit.soldAt ? ` - ${t('group.sold')} ${formatDate(unit.soldAt)}` : ''}
                     {' - '}
-                    {formatFineWeight(unit.fineWeightGrams || 0)}
+                    {formatWeight(unit.weightGrams || 0)}
                     {unit.daysHeld ? ` - ${t('sold.daysHeld', {days: unit.daysHeld})}` : ''}
                   </p>
                 </div>
