@@ -56,6 +56,8 @@ export function GetPortfolioValueAt(arg1:string):Promise<domain.PortfolioValueAt
 
 export function GetSettings():Promise<domain.AppSettings>;
 
+export function GetTimeFormatPattern():Promise<string>;
+
 export function GetUnit(arg1:string):Promise<domain.UnitValuation>;
 
 export function InstallUpdate():Promise<void>;

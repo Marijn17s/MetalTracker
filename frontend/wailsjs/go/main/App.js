@@ -106,6 +106,10 @@ export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
 }
 
+export function GetTimeFormatPattern() {
+  return window['go']['main']['App']['GetTimeFormatPattern']();
+}
+
 export function GetUnit(arg1) {
   return window['go']['main']['App']['GetUnit'](arg1);
 }

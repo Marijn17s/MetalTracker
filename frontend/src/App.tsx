@@ -3,6 +3,7 @@ import {
   CheckForUpdates,
   GetDateFormatPattern,
   GetSettings,
+  GetTimeFormatPattern,
   InstallUpdate,
   IsUnlocked,
   Lock,
@@ -26,7 +27,7 @@ import {SoldArchive} from './pages/SoldArchive';
 import {UnitDetail} from './pages/UnitDetail';
 import {AddInvestmentPrefill, AppSettings, AppView, UpdateCheckResult} from './types';
 import {formatAppError} from './utils/errors';
-import {setDateFormatPattern, setFormatLocale} from './utils/format';
+import {setDateFormatPattern, setFormatLocale, setTimeFormatPattern} from './utils/format';
 import {applyTheme} from './utils/theme';
 import {subscribeUpdateDownloadProgress, UpdateDownloadProgress} from './utils/updateProgress';
 import './App.css';
@@ -60,6 +61,9 @@ function AppShell() {
     GetDateFormatPattern()
       .then(setDateFormatPattern)
       .catch(() => setDateFormatPattern(''));
+    GetTimeFormatPattern()
+      .then(setTimeFormatPattern)
+      .catch(() => setTimeFormatPattern(''));
   }, []);
 
   useEffect(() => {

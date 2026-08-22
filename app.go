@@ -243,6 +243,10 @@ func (application *App) GetDateFormatPattern() string {
 	return service.DateFormatPattern()
 }
 
+func (application *App) GetTimeFormatPattern() string {
+	return service.TimeFormatPattern()
+}
+
 func (application *App) CheckForUpdates() (domain.UpdateCheckResult, error) {
 	return application.services.CheckForUpdates(application.ctx)
 }

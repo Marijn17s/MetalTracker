@@ -5,6 +5,7 @@ const GRAMS_PER_KILOGRAM = 1000;
 
 let activeIntlLocale: string | undefined;
 let activeDateFormatPattern = '';
+let activeTimeFormatPattern = '';
 
 export function setFormatLocale(locale: string | undefined): void {
   activeIntlLocale = locale;
@@ -12,6 +13,10 @@ export function setFormatLocale(locale: string | undefined): void {
 
 export function setDateFormatPattern(pattern: string): void {
   activeDateFormatPattern = pattern.trim();
+}
+
+export function setTimeFormatPattern(pattern: string): void {
+  activeTimeFormatPattern = pattern.trim();
 }
 
 export function formatMoney(value: number, currency: string = 'EUR'): string {
@@ -65,7 +70,7 @@ export function formatDate(value?: string): string {
     return value.slice(0, 10);
   }
   if (activeDateFormatPattern) {
-    return formatDateUsingPattern(date, activeDateFormatPattern);
+    return formatUsingPattern(date, activeDateFormatPattern);
   }
   return date.toLocaleDateString(activeIntlLocale);
 }
@@ -76,15 +81,20 @@ export function formatDateTime(value?: string): string {
   if (Number.isNaN(date.getTime())) {
     return value;
   }
-  const time = date.toLocaleTimeString(activeIntlLocale, {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
+  let time: string;
+  if (activeTimeFormatPattern) {
+    time = formatUsingPattern(date, activeTimeFormatPattern);
+  } else {
+    time = date.toLocaleTimeString(activeIntlLocale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  }
   return `${formatDate(value)}, ${time}`;
 }
 
-function formatDateUsingPattern(date: Date, pattern: string): string {
+function formatUsingPattern(date: Date, pattern: string): string {
   let result = '';
   for (let index = 0; index < pattern.length;) {
     if (pattern[index] === "'") {
@@ -98,7 +108,9 @@ function formatDateUsingPattern(date: Date, pattern: string): string {
       continue;
     }
 
-    const tokenMatch = pattern.slice(index).match(/^(d{1,4}|M{1,4}|y{2,4})/);
+    const tokenMatch = pattern.slice(index).match(
+      /^(d{1,4}|M{1,4}|L{1,4}|y{1,4}|Y{1,4}|H{1,2}|h{1,2}|m{1,2}|s{1,2}|a+|t+)/,
+    );
     if (!tokenMatch) {
       result += pattern[index];
       index++;
@@ -115,7 +127,7 @@ function formatDateUsingPattern(date: Date, pattern: string): string {
           weekday: token.length === 3 ? 'short' : 'long',
         });
       }
-    } else if (token[0] === 'M') {
+    } else if (token[0] === 'M' || token[0] === 'L') {
       if (token.length <= 2) {
         const month = String(date.getMonth() + 1);
         result += token.length === 2 ? month.padStart(2, '0') : month;
@@ -124,6 +136,20 @@ function formatDateUsingPattern(date: Date, pattern: string): string {
           month: token.length === 3 ? 'short' : 'long',
         });
       }
+    } else if (token[0] === 'H') {
+      const hours = String(date.getHours());
+      result += token.length === 2 ? hours.padStart(2, '0') : hours;
+    } else if (token[0] === 'h') {
+      const hour12 = date.getHours() % 12 || 12;
+      result += token.length === 2 ? String(hour12).padStart(2, '0') : String(hour12);
+    } else if (token[0] === 'm') {
+      const minutes = String(date.getMinutes());
+      result += token.length === 2 ? minutes.padStart(2, '0') : minutes;
+    } else if (token[0] === 's') {
+      const seconds = String(date.getSeconds());
+      result += token.length === 2 ? seconds.padStart(2, '0') : seconds;
+    } else if (token[0] === 'a' || token[0] === 't') {
+      result += date.getHours() >= 12 ? 'PM' : 'AM';
     } else {
       const year = String(date.getFullYear());
       result += token.length === 2 ? year.slice(-2) : year;
