@@ -16,8 +16,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backgroundSvgPath = path.join(__dirname, 'dmg-background.svg');
 const backgroundPath = path.join(__dirname, 'dmg-background.png');
 const backgroundRetinaPath = path.join(__dirname, 'dmg-background@2x.png');
-const backgroundWidth = 660;
-const backgroundHeight = 400;
+// Finder window size. Keep this at the designed layout; the background
+// image is larger so a resized Finder window still has full coverage.
+const windowWidth = 660;
+const windowHeight = 400;
+const backgroundWidth = 2560;
+const backgroundHeight = 1600;
 
 function printUsage() {
   console.error(`Usage: node package-dmg.mjs <app-path> <output-dmg-path> [--dmg-title=<title>]
@@ -117,8 +121,8 @@ function buildDiskImage({appPath, outputPath, dmgTitle}) {
         filesystem: 'APFS',
         window: {
           size: {
-            width: backgroundWidth,
-            height: backgroundHeight,
+            width: windowWidth,
+            height: windowHeight,
           },
         },
         contents: [
