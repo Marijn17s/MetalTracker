@@ -70,10 +70,6 @@ export function LockScreen({onUnlocked, autoPromptBiometric = false}: LockScreen
   }, [busy]);
 
   useEffect(() => {
-    biometricBusyRef.current = biometricBusy;
-  }, [biometricBusy]);
-
-  useEffect(() => {
     pinRef.current = pin;
   }, [pin]);
 
@@ -81,9 +77,18 @@ export function LockScreen({onUnlocked, autoPromptBiometric = false}: LockScreen
     recoveryKeyRef.current = recoveryKey;
   }, [recoveryKey]);
 
+  function discardSheetFocusLoss() {
+    // The Touch ID sheet steals window focus. Drop that blur so Cancel/Escape
+    // does not look like a return from the background and re-prompt.
+    if (document.visibilityState !== 'hidden') {
+      backgroundedAtRef.current = null;
+    }
+  }
+
   async function tryBiometricUnlock() {
     if (busyRef.current || biometricBusyRef.current) return;
     setError('');
+    biometricBusyRef.current = true;
     setBiometricBusy(true);
     try {
       await UnlockWithBiometric();
@@ -96,6 +101,8 @@ export function LockScreen({onUnlocked, autoPromptBiometric = false}: LockScreen
           .catch(() => setBiometric(null));
       }
     } finally {
+      discardSheetFocusLoss();
+      biometricBusyRef.current = false;
       setBiometricBusy(false);
     }
   }
@@ -120,13 +127,20 @@ export function LockScreen({onUnlocked, autoPromptBiometric = false}: LockScreen
       return;
     }
 
-    function markBackground() {
+    function markBackground(fromWindowBlur: boolean) {
+      // A system biometric sheet blurs the window but does not hide it.
+      if (fromWindowBlur && biometricBusyRef.current) {
+        return;
+      }
       if (backgroundedAtRef.current === null) {
         backgroundedAtRef.current = Date.now();
       }
     }
 
     function maybePromptOnForeground() {
+      if (biometricBusyRef.current) {
+        return;
+      }
       const backgroundedAt = backgroundedAtRef.current;
       if (backgroundedAt === null) {
         return;
@@ -143,17 +157,21 @@ export function LockScreen({onUnlocked, autoPromptBiometric = false}: LockScreen
 
     function onVisibilityChange() {
       if (document.visibilityState === 'hidden') {
-        markBackground();
+        markBackground(false);
         return;
       }
       maybePromptOnForeground();
     }
 
-    window.addEventListener('blur', markBackground);
+    function onWindowBlur() {
+      markBackground(true);
+    }
+
+    window.addEventListener('blur', onWindowBlur);
     window.addEventListener('focus', maybePromptOnForeground);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      window.removeEventListener('blur', markBackground);
+      window.removeEventListener('blur', onWindowBlur);
       window.removeEventListener('focus', maybePromptOnForeground);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
