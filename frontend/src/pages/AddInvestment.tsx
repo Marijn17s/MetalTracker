@@ -20,6 +20,8 @@ import {
   formWeightUnitFromGrams,
   isUnusualPurityPercent,
   isValidPurityPercent,
+  NumericInputValue,
+  numericInputValue,
   percentToPartsPerThousand,
   storedPurityToPercent,
   todayISO,
@@ -31,8 +33,6 @@ interface AddInvestmentProps {
   onPrefillConsumed?: () => void;
 }
 
-type NumericInputValue = number | '';
-
 type InvestmentLineForm = Omit<
   InvestmentLineInput,
   'weight' | 'purity' | 'quantity' | 'totalPurchasePrice' | 'mintageYear'
@@ -43,10 +43,6 @@ type InvestmentLineForm = Omit<
   totalPurchasePrice: NumericInputValue;
   mintageYear: NumericInputValue;
 };
-
-function numericInputValue(value: string): NumericInputValue {
-  return value === '' ? '' : Number(value);
-}
 
 function emptyLine(): InvestmentLineForm {
   return {
@@ -65,7 +61,7 @@ function emptyLine(): InvestmentLineForm {
     isGift: false,
     storageLocation: '',
     condition: '',
-    mintageYear: 0,
+    mintageYear: '',
   };
 }
 
@@ -81,7 +77,7 @@ function lineFromPrefill(prefill: AddInvestmentPrefill): InvestmentLineForm {
     brand: prefill.brand,
     productName: prefill.productName,
     condition: prefill.condition || '',
-    mintageYear: prefill.mintageYear || 0,
+    mintageYear: prefill.mintageYear || '',
   };
 }
 

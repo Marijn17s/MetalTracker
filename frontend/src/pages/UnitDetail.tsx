@@ -38,6 +38,8 @@ import {
   isUnusualPurityPercent,
   isValidPurityPercent,
   metalLabel,
+  NumericInputValue,
+  numericInputValue,
   percentToPartsPerThousand,
   profitClass,
   spotUnitLabel,
@@ -56,23 +58,23 @@ interface UnitDetailProps {
 interface EditFormState {
   metal: MetalSymbol;
   form: Form;
-  weight: number;
+  weight: NumericInputValue;
   weightUnit: WeightUnit;
-  purity: number;
+  purity: NumericInputValue;
   brand: string;
   productName: string;
-  purchasePrice: number;
-  spotWorthAtPurchase: number;
+  purchasePrice: NumericInputValue;
+  spotWorthAtPurchase: NumericInputValue;
   isGift: boolean;
   purchasedAt: string;
   notes: string;
   dealer: string;
   status: UnitStatus;
   soldAt: string;
-  salePrice: number;
+  salePrice: NumericInputValue;
   storageLocation: string;
   condition: string;
-  mintageYear: number;
+  mintageYear: NumericInputValue;
 }
 
 function toDateInput(value?: string): string {
@@ -100,7 +102,7 @@ function toEditForm(unit: UnitValuation): EditFormState {
     salePrice: unit.salePrice ?? unit.purchasePrice,
     storageLocation: unit.storageLocation || '',
     condition: unit.condition || '',
-    mintageYear: unit.mintageYear || 0,
+    mintageYear: unit.mintageYear || '',
   };
 }
 
@@ -112,7 +114,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
   const [showEdit, setShowEdit] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [soldAt, setSoldAt] = useState(todayISO());
-  const [salePrice, setSalePrice] = useState(0);
+  const [salePrice, setSalePrice] = useState<NumericInputValue>(0);
   const [editForm, setEditForm] = useState<EditFormState | null>(null);
   const [busy, setBusy] = useState(false);
   const [spotPriceUnit, setSpotPriceUnit] = useState<SpotPriceUnit>('kilogram');
@@ -143,7 +145,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
       await SellUnit({
         unitId,
         soldAt,
-        salePrice,
+        salePrice: Number(salePrice),
       } as never);
       setShowSell(false);
       onChanged();
@@ -159,7 +161,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
     event.preventDefault();
     if (!editForm) return;
     setError('');
-    if (!isValidPurityPercent(editForm.purity)) {
+    if (editForm.purity === '' || !isValidPurityPercent(Number(editForm.purity))) {
       setError(t('add.invalidPurity'));
       return;
     }
@@ -169,23 +171,23 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
         unitId,
         metal: editForm.metal,
         form: editForm.form,
-        weight: editForm.weight,
+        weight: Number(editForm.weight),
         weightUnit: editForm.weightUnit,
-        purity: percentToPartsPerThousand(editForm.purity),
+        purity: percentToPartsPerThousand(Number(editForm.purity)),
         brand: editForm.brand,
         productName: editForm.productName,
-        purchasePrice: editForm.isGift ? 0 : editForm.purchasePrice,
-        spotWorthAtPurchase: editForm.spotWorthAtPurchase,
+        purchasePrice: editForm.isGift ? 0 : Number(editForm.purchasePrice),
+        spotWorthAtPurchase: Number(editForm.spotWorthAtPurchase),
         isGift: editForm.isGift,
         purchasedAt: editForm.purchasedAt,
         notes: editForm.notes,
         dealer: editForm.dealer,
         status: editForm.status,
         soldAt: editForm.status === 'sold' ? editForm.soldAt : '',
-        salePrice: editForm.status === 'sold' ? editForm.salePrice : undefined,
+        salePrice: editForm.status === 'sold' ? Number(editForm.salePrice) : undefined,
         storageLocation: editForm.storageLocation,
         condition: editForm.condition,
-        mintageYear: editForm.mintageYear,
+        mintageYear: editForm.mintageYear === '' ? 0 : Number(editForm.mintageYear),
       } as never);
       setShowEdit(false);
       onChanged();
@@ -381,7 +383,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
                 min="0"
                 step="any"
                 value={salePrice}
-                onChange={(event) => setSalePrice(Number(event.target.value))}
+                onChange={(event) => setSalePrice(numericInputValue(event.target.value))}
                 required
               />
             </label>
@@ -431,7 +433,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
                   min="0"
                   step="any"
                   value={editForm.weight}
-                  onChange={(event) => setEditForm({...editForm, weight: Number(event.target.value)})}
+                  onChange={(event) => setEditForm({...editForm, weight: numericInputValue(event.target.value)})}
                   required
                 />
               </label>
@@ -455,16 +457,16 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
                     max="100"
                     step="any"
                     value={editForm.purity}
-                    onChange={(event) => setEditForm({...editForm, purity: Number(event.target.value)})}
+                    onChange={(event) => setEditForm({...editForm, purity: numericInputValue(event.target.value)})}
                     required
-                    aria-invalid={!isValidPurityPercent(editForm.purity)}
+                    aria-invalid={editForm.purity !== '' && !isValidPurityPercent(Number(editForm.purity))}
                   />
                   <span className="input-suffix" aria-hidden="true">%</span>
                 </div>
-                {!isValidPurityPercent(editForm.purity) && (
+                {editForm.purity !== '' && !isValidPurityPercent(Number(editForm.purity)) && (
                   <span className="field-warning">{t('add.invalidPurity')}</span>
                 )}
-                {isUnusualPurityPercent(editForm.purity) && (
+                {editForm.purity !== '' && isUnusualPurityPercent(Number(editForm.purity)) && (
                   <span className="field-warning">{t('add.unusualPurity')}</span>
                 )}
               </label>
@@ -512,7 +514,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
                   min="0"
                   step="any"
                   value={editForm.isGift ? 0 : editForm.purchasePrice}
-                  onChange={(event) => setEditForm({...editForm, purchasePrice: Number(event.target.value)})}
+                  onChange={(event) => setEditForm({...editForm, purchasePrice: numericInputValue(event.target.value)})}
                   required={!editForm.isGift}
                   disabled={editForm.isGift}
                 />
@@ -524,7 +526,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
                   min="0"
                   step="any"
                   value={editForm.spotWorthAtPurchase}
-                  onChange={(event) => setEditForm({...editForm, spotWorthAtPurchase: Number(event.target.value)})}
+                  onChange={(event) => setEditForm({...editForm, spotWorthAtPurchase: numericInputValue(event.target.value)})}
                   required
                 />
               </label>
@@ -570,11 +572,12 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
                   type="number"
                   min="0"
                   step="1"
-                  value={editForm.mintageYear || ''}
+                  value={editForm.mintageYear}
                   onChange={(event) => setEditForm({
                     ...editForm,
-                    mintageYear: Number(event.target.value) || 0,
+                    mintageYear: numericInputValue(event.target.value),
                   })}
+                  placeholder={t('add.optional')}
                 />
               </label>
               {editForm.status === 'sold' && (
@@ -594,7 +597,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
                       min="0"
                       step="any"
                       value={editForm.salePrice}
-                      onChange={(event) => setEditForm({...editForm, salePrice: Number(event.target.value)})}
+                      onChange={(event) => setEditForm({...editForm, salePrice: numericInputValue(event.target.value)})}
                       required
                     />
                   </label>

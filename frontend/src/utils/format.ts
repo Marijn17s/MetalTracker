@@ -452,3 +452,10 @@ export function isUnusualPurityPercent(percent: number): boolean {
   if (!isValidPurityPercent(percent)) return false;
   return isUnusualPurity(percentToPartsPerThousand(percent));
 }
+
+/** Number-input state that can be cleared instead of snapping back to 0. */
+export type NumericInputValue = number | '';
+
+export function numericInputValue(value: string): NumericInputValue {
+  return value === '' ? '' : Number(value);
+}

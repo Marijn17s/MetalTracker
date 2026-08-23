@@ -7,6 +7,8 @@ import {
   convertSpotPrice,
   formatMoney,
   formatPercent,
+  NumericInputValue,
+  numericInputValue,
   profitClass,
   spotUnitLabel,
 } from '../utils/format';
@@ -26,8 +28,8 @@ export function WhatIfPanel({
 }: WhatIfPanelProps) {
   const {t} = useLocale();
   const unitLabel = spotUnitLabel(spotPriceUnit);
-  const [goldSpot, setGoldSpot] = useState(0);
-  const [silverSpot, setSilverSpot] = useState(0);
+  const [goldSpot, setGoldSpot] = useState<NumericInputValue>(0);
+  const [silverSpot, setSilverSpot] = useState<NumericInputValue>(0);
   const [preview, setPreview] = useState<WhatIfPreview | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,8 +46,8 @@ export function WhatIfPanel({
     setError('');
     try {
       const result = await PreviewWhatIf({
-        goldSpot,
-        silverSpot,
+        goldSpot: Number(goldSpot),
+        silverSpot: Number(silverSpot),
         spotUnit: spotPriceUnit,
       } as never);
       setPreview(result as WhatIfPreview);
@@ -67,8 +69,8 @@ export function WhatIfPanel({
             type="number"
             min="0"
             step="any"
-            value={goldSpot || ''}
-            onChange={(event) => setGoldSpot(Number(event.target.value) || 0)}
+            value={goldSpot}
+            onChange={(event) => setGoldSpot(numericInputValue(event.target.value))}
           />
         </label>
         <label>
@@ -77,8 +79,8 @@ export function WhatIfPanel({
             type="number"
             min="0"
             step="any"
-            value={silverSpot || ''}
-            onChange={(event) => setSilverSpot(Number(event.target.value) || 0)}
+            value={silverSpot}
+            onChange={(event) => setSilverSpot(numericInputValue(event.target.value))}
           />
         </label>
         <div className="span-2 form-actions">

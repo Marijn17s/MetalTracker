@@ -35,7 +35,7 @@ import {
   UpdateCheckResult,
 } from '../types';
 import {formatAppError, formatUserMessage, isUserCancelled} from '../utils/errors';
-import {formatDate, formatWeight, formLabel, metalLabel} from '../utils/format';
+import {formatDate, formatWeight, formLabel, metalLabel, NumericInputValue, numericInputValue} from '../utils/format';
 import {applyTheme} from '../utils/theme';
 import {subscribeUpdateDownloadProgress, UpdateDownloadProgress} from '../utils/updateProgress';
 
@@ -44,9 +44,13 @@ interface SettingsProps {
   onVaultLocked?: () => void;
 }
 
+type SettingsForm = Omit<AppSettings, 'autoLockMinutes'> & {
+  autoLockMinutes: NumericInputValue;
+};
+
 export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
   const {t} = useLocale();
-  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [settings, setSettings] = useState<SettingsForm | null>(null);
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -148,11 +152,14 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
     if (!settings || !updateCheck?.available || updateBusy) return;
     setUpdateError('');
     try {
-      const nextSettings: AppSettings = {
+      const nextSettings: SettingsForm = {
         ...settings,
         skippedUpdateVersion: updateCheck.latestVersion,
       };
-      await UpdateSettings(nextSettings as never);
+      await UpdateSettings({
+        ...nextSettings,
+        autoLockMinutes: Number(nextSettings.autoLockMinutes),
+      } as never);
       setSettings(nextSettings);
       setShowUpdateConfirm(false);
     } catch (err) {
@@ -178,7 +185,10 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
     setSaveState('saving');
     setError('');
     try {
-      await UpdateSettings(settings as never);
+      await UpdateSettings({
+        ...settings,
+        autoLockMinutes: Number(settings.autoLockMinutes),
+      } as never);
       applyTheme(settings.uiTheme);
       setSaveState('saved');
     } catch (err) {
@@ -412,7 +422,7 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
               value={settings.autoLockMinutes}
               onChange={(event) => setSettings({
                 ...settings,
-                autoLockMinutes: Number(event.target.value),
+                autoLockMinutes: numericInputValue(event.target.value),
               })}
             />
           </label>

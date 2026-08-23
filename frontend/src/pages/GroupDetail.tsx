@@ -21,6 +21,8 @@ import {
   formatWeight,
   formLabel,
   metalLabel,
+  NumericInputValue,
+  numericInputValue,
   profitClass,
   spotUnitLabel,
   storedPurityToPercent,
@@ -48,8 +50,8 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
   const [busy, setBusy] = useState(false);
   const [soldAt, setSoldAt] = useState(todayISO());
   const [uniformPrice, setUniformPrice] = useState(true);
-  const [sharedSalePrice, setSharedSalePrice] = useState(0);
-  const [salePrices, setSalePrices] = useState<Record<string, number>>({});
+  const [sharedSalePrice, setSharedSalePrice] = useState<NumericInputValue>(0);
+  const [salePrices, setSalePrices] = useState<Record<string, NumericInputValue>>({});
   const [bulkDealer, setBulkDealer] = useState('');
   const [bulkLocation, setBulkLocation] = useState('');
   const [bulkNotes, setBulkNotes] = useState('');
@@ -108,7 +110,7 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
   }
 
   function openBulkSell() {
-    const defaults: Record<string, number> = {};
+    const defaults: Record<string, NumericInputValue> = {};
     selectedHeld.forEach((unit) => {
       defaults[unit.id] = unit.currentSpotWorth || unit.purchasePrice || 0;
     });
@@ -137,7 +139,7 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
         units: selectedHeld.map((unit) => ({
           unitId: unit.id,
           soldAt,
-          salePrice: uniformPrice ? sharedSalePrice : (salePrices[unit.id] ?? 0),
+          salePrice: Number(uniformPrice ? sharedSalePrice : (salePrices[unit.id] ?? 0)),
         })),
       } as never);
       setShowBulkSell(false);
@@ -379,7 +381,7 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
                   min="0"
                   step="any"
                   value={sharedSalePrice}
-                  onChange={(event) => setSharedSalePrice(Number(event.target.value))}
+                  onChange={(event) => setSharedSalePrice(numericInputValue(event.target.value))}
                   required
                 />
               </label>
@@ -392,10 +394,10 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
                       type="number"
                       min="0"
                       step="any"
-                      value={salePrices[unit.id] ?? 0}
+                      value={salePrices[unit.id] ?? ''}
                       onChange={(event) => setSalePrices((current) => ({
                         ...current,
-                        [unit.id]: Number(event.target.value),
+                        [unit.id]: numericInputValue(event.target.value),
                       }))}
                       required
                     />
