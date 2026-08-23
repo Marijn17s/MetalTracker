@@ -16,6 +16,7 @@ import {formatAppError} from '../utils/errors';
 import {
   conditionChoices,
   formatMoney,
+  formWeightUnitFromGrams,
   isUnusualPurityPercent,
   isValidPurityPercent,
   percentToPartsPerThousand,
@@ -68,12 +69,13 @@ function emptyLine(): InvestmentLineForm {
 }
 
 function lineFromPrefill(prefill: AddInvestmentPrefill): InvestmentLineForm {
+  const weightUnit = formWeightUnitFromGrams(prefill.weightGrams);
   return {
     ...emptyLine(),
     metal: prefill.metal,
     form: prefill.form,
-    weight: prefill.weightGrams,
-    weightUnit: 'g',
+    weight: weightUnit === 'g' ? prefill.weightGrams : 1,
+    weightUnit,
     purity: storedPurityToPercent(prefill.purity),
     brand: prefill.brand,
     productName: prefill.productName,

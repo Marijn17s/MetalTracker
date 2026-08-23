@@ -1,7 +1,9 @@
 import {translate} from '../i18n/translations';
+import {WeightUnit} from '../types';
 
 const GRAMS_PER_TROY_OUNCE = 31.1034768;
 const GRAMS_PER_KILOGRAM = 1000;
+const GRAMS_MATCH_TOLERANCE = 1e-6;
 
 let activeIntlLocale: string | undefined;
 let activeDateFormatPattern = '';
@@ -39,6 +41,26 @@ export function formatSharePercent(value: number): string {
 
 export function formatWeight(grams: number): string {
   return translate('common.weightGrams', {value: (grams || 0).toFixed(2)});
+}
+
+/** Infer the add-form unit from stored grams. */
+export function formWeightUnitFromGrams(grams: number): WeightUnit {
+  if (!Number.isFinite(grams) || grams <= 0) {
+    return 'g';
+  }
+
+  const troyOunces = grams / GRAMS_PER_TROY_OUNCE;
+  const roundedTroyOunces = Math.round(troyOunces * 10_000) / 10_000;
+  if (Math.abs(roundedTroyOunces * GRAMS_PER_TROY_OUNCE - grams) <= GRAMS_MATCH_TOLERANCE) {
+    return 'troy_oz';
+  }
+
+  const kilograms = grams / GRAMS_PER_KILOGRAM;
+  if (Number.isInteger(kilograms) && kilograms > 0) {
+    return 'kg';
+  }
+
+  return 'g';
 }
 
 export function formatFineWeight(grams: number): string {
