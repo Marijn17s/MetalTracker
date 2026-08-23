@@ -260,8 +260,12 @@ function AppShell() {
               setView('add');
             }}
             onChanged={() => setHoldingsRefresh((value) => value + 1)}
-            onDeleted={(deletedUnitIds) => {
+            onDeleted={(deletedUnitIds, groupBecameEmpty) => {
               setHoldingsRefresh((value) => value + 1);
+              if (groupBecameEmpty) {
+                setSelectedProductKey('');
+                setView('holdings');
+              }
               showToast({
                 message: deletedUnitIds.length === 1
                   ? t('toast.deleted')
@@ -282,10 +286,17 @@ function AppShell() {
             unitId={selectedUnitId}
             onBack={() => setView(unitBackView)}
             onChanged={() => setHoldingsRefresh((value) => value + 1)}
-            onDeleted={(deletedUnitId) => {
+            onDeleted={(deletedUnitId, groupBecameEmpty) => {
               setHoldingsRefresh((value) => value + 1);
               setSelectedUnitId('');
-              setView(unitBackView === 'sold' ? 'sold' : 'group');
+              if (unitBackView === 'sold') {
+                setView('sold');
+              } else if (groupBecameEmpty) {
+                setSelectedProductKey('');
+                setView('holdings');
+              } else {
+                setView('group');
+              }
               showToast({
                 message: t('toast.deleted'),
                 actionLabel: t('toast.undo'),

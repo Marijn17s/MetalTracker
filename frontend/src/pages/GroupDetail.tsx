@@ -32,7 +32,7 @@ interface GroupDetailProps {
   onOpenUnit: (unitId: string) => void;
   onAddMore: (prefill: AddInvestmentPrefill) => void;
   onChanged: () => void;
-  onDeleted: (unitIds: string[]) => void;
+  onDeleted: (unitIds: string[], groupBecameEmpty: boolean) => void;
 }
 
 export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChanged, onDeleted}: GroupDetailProps) {
@@ -179,10 +179,11 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
     setError('');
     try {
       const unitIds = selectedHeld.map((unit) => unit.id);
+      const groupBecameEmpty = unitIds.length >= units.length;
       await DeleteHoldingUnits(unitIds);
       setShowBulkDelete(false);
       clearSelection();
-      onDeleted(unitIds);
+      onDeleted(unitIds, groupBecameEmpty);
     } catch (err) {
       setError(formatAppError(err));
       setBusy(false);

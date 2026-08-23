@@ -3,6 +3,7 @@ import {
   DeleteHoldingUnit,
   GetSettings,
   GetUnit,
+  ListUnitsInGroup,
   SellUnit,
   UpdateHoldingUnit,
 } from '../../wailsjs/go/main/App';
@@ -46,7 +47,7 @@ interface UnitDetailProps {
   unitId: string;
   onBack: () => void;
   onChanged: () => void;
-  onDeleted: (unitId: string) => void;
+  onDeleted: (unitId: string, groupBecameEmpty: boolean) => void;
   onAddMore: (prefill: AddInvestmentPrefill) => void;
 }
 
@@ -200,7 +201,12 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
     try {
       await DeleteHoldingUnit(unitId);
       setShowDelete(false);
-      onDeleted(unitId);
+      let groupBecameEmpty = false;
+      if (unit?.productKey) {
+        const remaining = (await ListUnitsInGroup(unit.productKey) || []) as UnitValuation[];
+        groupBecameEmpty = remaining.length === 0;
+      }
+      onDeleted(unitId, groupBecameEmpty);
     } catch (err) {
       setError(formatAppError(err));
       setBusy(false);
