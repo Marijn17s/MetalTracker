@@ -1,9 +1,7 @@
 import {useCallback, useEffect, useState} from 'react';
 import {
   CheckForUpdates,
-  GetDateFormatPattern,
   GetSettings,
-  GetTimeFormatPattern,
   InstallUpdate,
   IsUnlocked,
   Lock,
@@ -27,13 +25,12 @@ import {SoldArchive} from './pages/SoldArchive';
 import {UnitDetail} from './pages/UnitDetail';
 import {AddInvestmentPrefill, AppSettings, AppView, UpdateCheckResult} from './types';
 import {formatAppError} from './utils/errors';
-import {setDateFormatPattern, setFormatLocale, setTimeFormatPattern} from './utils/format';
 import {applyTheme} from './utils/theme';
 import {subscribeUpdateDownloadProgress, UpdateDownloadProgress} from './utils/updateProgress';
 import './App.css';
 
 function AppShell() {
-  const {intl, t} = useLocale();
+  const {t} = useLocale();
   const [unlocked, setUnlocked] = useState(false);
   const [checking, setChecking] = useState(true);
   const [view, setView] = useState<AppView>('dashboard');
@@ -51,19 +48,9 @@ function AppShell() {
   const [biometricAutoPrompt, setBiometricAutoPrompt] = useState(true);
 
   useEffect(() => {
-    setFormatLocale(intl);
-  }, [intl]);
-
-  useEffect(() => {
     IsUnlocked()
       .then((value) => setUnlocked(value))
       .finally(() => setChecking(false));
-    GetDateFormatPattern()
-      .then(setDateFormatPattern)
-      .catch(() => setDateFormatPattern(''));
-    GetTimeFormatPattern()
-      .then(setTimeFormatPattern)
-      .catch(() => setTimeFormatPattern(''));
   }, []);
 
   useEffect(() => {

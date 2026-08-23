@@ -1,5 +1,6 @@
 import {useLocale} from '../i18n/LocaleContext';
 import {monthsAgoISO, todayISO} from '../utils/chart';
+import {DateInput} from './DateInput';
 
 export type RangePreset = '3m' | '6m' | '12m' | 'custom';
 
@@ -47,11 +48,11 @@ export function DateRangeControls({
         <div className="range-dates">
           <label>
             {t('range.from')}
-            <input type="date" value={fromDate} onChange={(event) => onFromChange(event.target.value)} />
+            <DateInput value={fromDate} onChange={onFromChange} />
           </label>
           <label>
             {t('range.to')}
-            <input type="date" value={toDate} onChange={(event) => onToChange(event.target.value)} />
+            <DateInput value={toDate} onChange={onToChange} />
           </label>
         </div>
       )}

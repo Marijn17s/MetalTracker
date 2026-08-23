@@ -7,6 +7,7 @@ import {
   SellUnits,
 } from '../../wailsjs/go/main/App';
 import {ConfirmDialog} from '../components/ConfirmDialog';
+import {DateInput} from '../components/DateInput';
 import {Modal} from '../components/Modal';
 import {PriceStatusBanner} from '../components/PriceStatusBanner';
 import {useLocale} from '../i18n/LocaleContext';
@@ -360,7 +361,7 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
             <p className="muted small">{t('group.bulkSellBody')}</p>
             <label>
               {t('unit.saleDate')}
-              <input type="date" value={soldAt} onChange={(event) => setSoldAt(event.target.value)} required />
+              <DateInput value={soldAt} onChange={setSoldAt} required />
             </label>
             <label className="checkbox-row">
               <input

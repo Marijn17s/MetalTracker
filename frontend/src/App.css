@@ -610,6 +610,51 @@ input:focus, select:focus, textarea:focus, .search-input:focus {
   pointer-events: none;
 }
 
+.date-input {
+  position: relative;
+  width: 100%;
+}
+
+.date-input-text {
+  padding-right: 2.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-input-pick {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gold-soft);
+  cursor: pointer;
+}
+
+.date-input-pick:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+
+.date-input-pick:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.date-input-native {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 input[aria-invalid="true"] {
   border-color: color-mix(in srgb, var(--danger) 55%, transparent);
 }

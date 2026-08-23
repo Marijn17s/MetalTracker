@@ -110,6 +110,195 @@ export function formatDate(value?: string): string {
   return date.toLocaleDateString(activeIntlLocale);
 }
 
+export type DateField = 'day' | 'month' | 'year';
+
+export interface DateInputSegment {
+  field: DateField;
+  maxDigits: number;
+}
+
+export interface DateInputLayout {
+  segments: DateInputSegment[];
+  separators: string[];
+  prefix: string;
+  suffix: string;
+}
+
+export interface DateInputParts {
+  day: string;
+  month: string;
+  year: string;
+}
+
+const SEGMENT_PLACEHOLDERS: Record<DateField, string> = {
+  day: 'dd',
+  month: 'mm',
+  year: 'yyyy',
+};
+
+export function getDateInputLayout(): DateInputLayout {
+  return layoutFromPattern(activeDateFormatPattern || 'yyyy-MM-dd');
+}
+
+function layoutFromPattern(pattern: string): DateInputLayout {
+  const fallback: DateInputLayout = {
+    segments: [
+      {field: 'year', maxDigits: 4},
+      {field: 'month', maxDigits: 2},
+      {field: 'day', maxDigits: 2},
+    ],
+    separators: ['-', '-'],
+    prefix: '',
+    suffix: '',
+  };
+
+  const segments: DateInputSegment[] = [];
+  const separators: string[] = [];
+  let prefix = '';
+  let suffix = '';
+  let pendingLiteral = '';
+
+  for (let index = 0; index < pattern.length;) {
+    if (pattern[index] === "'") {
+      const closing = pattern.indexOf("'", index + 1);
+      if (closing === -1) {
+        pendingLiteral += pattern.slice(index + 1);
+        break;
+      }
+      pendingLiteral += pattern.slice(index + 1, closing);
+      index = closing + 1;
+      continue;
+    }
+
+    const tokenMatch = pattern.slice(index).match(/^(d{1,2}|M{1,2}|L{1,2}|y{1,4}|Y{1,4})/);
+    if (!tokenMatch || pattern.slice(index).match(/^(d{3}|M{3}|L{3})/)) {
+      pendingLiteral += pattern[index];
+      index++;
+      continue;
+    }
+
+    const token = tokenMatch[0];
+    const field: DateField = token[0] === 'd' ? 'day' : (token[0] === 'y' || token[0] === 'Y') ? 'year' : 'month';
+    if (segments.some((segment) => segment.field === field)) {
+      pendingLiteral += token;
+      index += token.length;
+      continue;
+    }
+
+    if (segments.length === 0) {
+      prefix = pendingLiteral;
+    } else {
+      separators.push(pendingLiteral);
+    }
+    pendingLiteral = '';
+    segments.push({
+      field,
+      maxDigits: field === 'year' ? (token.length === 2 ? 2 : 4) : 2,
+    });
+    index += token.length;
+  }
+
+  suffix = pendingLiteral;
+  if (segments.length !== 3 || separators.length !== 2) {
+    return fallback;
+  }
+  return {segments, separators, prefix, suffix};
+}
+
+export function datePartsFromISO(value: string, layout: DateInputLayout): DateInputParts {
+  const isoMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!isoMatch) {
+    return {day: '', month: '', year: ''};
+  }
+  const yearSegment = layout.segments.find((segment) => segment.field === 'year');
+  return {
+    day: isoMatch[3],
+    month: isoMatch[2],
+    year: yearSegment?.maxDigits === 2 ? isoMatch[1].slice(-2) : isoMatch[1],
+  };
+}
+
+export function isoFromDateParts(parts: DateInputParts): string {
+  return calendarISO(Number(parts.year), Number(parts.month), Number(parts.day));
+}
+
+/** Segment text plus the caret range of each segment, for selection handling. */
+export function formatDateInputParts(
+  parts: DateInputParts,
+  layout: DateInputLayout,
+): {text: string; ranges: Array<{start: number; end: number}>} {
+  let text = layout.prefix;
+  const ranges: Array<{start: number; end: number}> = [];
+  layout.segments.forEach((segment, index) => {
+    const raw = parts[segment.field];
+    const display = raw
+      ? raw.padStart(segment.maxDigits, '0').slice(-segment.maxDigits)
+      : SEGMENT_PLACEHOLDERS[segment.field].slice(0, segment.maxDigits);
+    ranges.push({start: text.length, end: text.length + display.length});
+    text += display;
+    if (index < layout.separators.length) {
+      text += layout.separators[index];
+    }
+  });
+  text += layout.suffix;
+  return {text, ranges};
+}
+
+/** Parse pasted text in the OS order (or ISO) into `yyyy-mm-dd`; empty if invalid. */
+export function parseDateInput(text: string, layout: DateInputLayout): string {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    return calendarISO(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+  }
+
+  const values: Record<DateField, number> = {day: 0, month: 0, year: 0};
+  const numbers = trimmed.match(/\d+/g) || [];
+
+  if (numbers.length === 1) {
+    const digits = numbers[0];
+    const width = layout.segments.reduce((total, segment) => total + segment.maxDigits, 0);
+    if (digits.length !== width) return '';
+    let offset = 0;
+    for (const segment of layout.segments) {
+      values[segment.field] = Number(digits.slice(offset, offset + segment.maxDigits));
+      offset += segment.maxDigits;
+    }
+  } else if (numbers.length >= layout.segments.length) {
+    layout.segments.forEach((segment, index) => {
+      values[segment.field] = Number(numbers[index]);
+    });
+  } else {
+    return '';
+  }
+
+  return calendarISO(values.year, values.month, values.day);
+}
+
+function calendarISO(year: number, month: number, day: number): string {
+  const fullYear = year < 100 ? year + 2000 : year;
+  if (
+    !Number.isInteger(fullYear)
+    || !Number.isInteger(month)
+    || !Number.isInteger(day)
+    || month < 1
+    || month > 12
+    || day < 1
+    || day > 31
+    || fullYear < 1000
+    || fullYear > 9999
+  ) {
+    return '';
+  }
+  const date = new Date(fullYear, month - 1, day);
+  if (date.getFullYear() !== fullYear || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return '';
+  }
+  return `${String(fullYear).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 export function formatDateTime(value?: string): string {
   if (!value) return '';
   const date = new Date(value);

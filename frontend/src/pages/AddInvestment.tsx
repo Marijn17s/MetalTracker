@@ -1,5 +1,6 @@
 import {FormEvent, KeyboardEvent, useEffect, useRef, useState} from 'react';
 import {CreateInvestment, ListDealerSummaries} from '../../wailsjs/go/main/App';
+import {DateInput} from '../components/DateInput';
 import {showToast} from '../components/Toast';
 import {useLocale} from '../i18n/LocaleContext';
 import {
@@ -218,11 +219,10 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
         <div className="form-grid">
           <label>
             <FieldLabel required>{t('add.purchaseDate')}</FieldLabel>
-            <input
+            <DateInput
               ref={purchaseDateRef}
-              type="date"
               value={purchasedAt}
-              onChange={(event) => setPurchasedAt(event.target.value)}
+              onChange={setPurchasedAt}
               required
               enterKeyHint="next"
             />

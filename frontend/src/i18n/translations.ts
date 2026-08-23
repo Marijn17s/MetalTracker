@@ -453,6 +453,7 @@ const english = {
   'common.unitKg': 'kg',
   'common.unitG': 'g',
   'common.unitTroyOz': 'troy oz',
+  'common.pickDate': 'Choose date',
 
   'errors.invalid_pin': 'Invalid PIN.',
   'errors.vault_locked': 'Vault is locked.',

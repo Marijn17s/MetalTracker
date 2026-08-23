@@ -18,6 +18,7 @@ import {
   GetSettings,
 } from '../../wailsjs/go/main/App';
 import {AllocationBars} from '../components/AllocationBars';
+import {DateInput} from '../components/DateInput';
 import {DateRangeControls, RangePreset, resolvePresetRange} from '../components/DateRangeControls';
 import {PriceStatusBanner} from '../components/PriceStatusBanner';
 import {WhatIfPanel} from '../components/WhatIfPanel';
@@ -367,11 +368,10 @@ export function Dashboard({onNavigate}: DashboardProps) {
             <div className="range-dates">
               <label>
                 {t('dashboard.worthOnDatePick')}
-                <input
-                  type="date"
+                <DateInput
                   value={valueAtDate}
                   max={todayISO()}
-                  onChange={(event) => setValueAtDate(event.target.value)}
+                  onChange={setValueAtDate}
                 />
               </label>
             </div>

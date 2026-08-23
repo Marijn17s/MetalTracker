@@ -9,6 +9,7 @@ import {
 } from '../../wailsjs/go/main/App';
 import {AttachmentsPanel} from '../components/AttachmentsPanel';
 import {ConfirmDialog} from '../components/ConfirmDialog';
+import {DateInput} from '../components/DateInput';
 import {Modal} from '../components/Modal';
 import {PriceStatusBanner} from '../components/PriceStatusBanner';
 import {useLocale} from '../i18n/LocaleContext';
@@ -371,7 +372,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
             <p className="muted">{t('unit.sellBody')}</p>
             <label>
               {t('unit.saleDate')}
-              <input type="date" value={soldAt} onChange={(event) => setSoldAt(event.target.value)} required />
+              <DateInput value={soldAt} onChange={setSoldAt} required />
             </label>
             <label>
               {t('unit.salePrice')} ({purchaseCurrency})
@@ -469,10 +470,9 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
               </label>
               <label>
                 {t('add.purchaseDate')}
-                <input
-                  type="date"
+                <DateInput
                   value={editForm.purchasedAt}
-                  onChange={(event) => setEditForm({...editForm, purchasedAt: event.target.value})}
+                  onChange={(next) => setEditForm({...editForm, purchasedAt: next})}
                   required
                 />
               </label>
@@ -581,10 +581,9 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
                 <>
                   <label>
                     {t('unit.saleDate')}
-                    <input
-                      type="date"
+                    <DateInput
                       value={editForm.soldAt}
-                      onChange={(event) => setEditForm({...editForm, soldAt: event.target.value})}
+                      onChange={(next) => setEditForm({...editForm, soldAt: next})}
                       required
                     />
                   </label>
