@@ -24,9 +24,11 @@ export function Modal({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key !== 'Escape') return;
+        // WKWebView beeps on macOS unless Escape is marked handled.
+        event.preventDefault();
+        event.stopPropagation();
         onBackdropClick?.();
-      }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
