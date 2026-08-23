@@ -2,7 +2,10 @@ import React from 'react'
 import {createRoot} from 'react-dom/client'
 import './style.css'
 import App from './App'
+import {installOutsidePointerBlur} from './utils/focus'
 import {applyPlatformClass} from './utils/theme'
+
+installOutsidePointerBlur()
 
 const container = document.getElementById('root')
 if (!container) {
