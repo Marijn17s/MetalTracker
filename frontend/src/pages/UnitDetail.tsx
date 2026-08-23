@@ -24,6 +24,7 @@ import {
 } from '../types';
 import {formatAppError} from '../utils/errors';
 import {
+  conditionChoices,
   costPerSpotUnit,
   formatDate,
   formatFineWeight,
@@ -553,10 +554,15 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
               </label>
               <label>
                 {t('unit.condition')}
-                <input
+                <select
                   value={editForm.condition}
                   onChange={(event) => setEditForm({...editForm, condition: event.target.value})}
-                />
+                >
+                  <option value="">{t('add.optional')}</option>
+                  {conditionChoices(editForm.condition).map((condition) => (
+                    <option key={condition} value={condition}>{condition}</option>
+                  ))}
+                </select>
               </label>
               <label>
                 {t('unit.mintageYear')}

@@ -57,6 +57,19 @@ export function formLabel(form: string): string {
   return translate('common.other');
 }
 
+export function conditionChoices(currentCondition = ''): string[] {
+  const choices = [
+    translate('add.conditionBU'),
+    translate('add.conditionProof'),
+    translate('add.conditionUNC'),
+    translate('add.conditionCirculated'),
+  ];
+  if (currentCondition && !choices.includes(currentCondition)) {
+    return [...choices, currentCondition];
+  }
+  return choices;
+}
+
 export function profitClass(value: number): string {
   if (value > 0) return 'profit-positive';
   if (value < 0) return 'profit-negative';

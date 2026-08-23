@@ -14,6 +14,7 @@ import {
 } from '../types';
 import {formatAppError} from '../utils/errors';
 import {
+  conditionChoices,
   formatMoney,
   isUnusualPurityPercent,
   isValidPurityPercent,
@@ -442,13 +443,15 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
               </label>
               <label>
                 <FieldLabel>{t('add.condition')}</FieldLabel>
-                <input
-                  list="condition-suggestions"
+                <select
                   value={line.condition}
                   onChange={(event) => updateLine(index, {condition: event.target.value})}
-                  placeholder={t('add.optional')}
-                  enterKeyHint="next"
-                />
+                >
+                  <option value="">{t('add.optional')}</option>
+                  {conditionChoices(line.condition).map((condition) => (
+                    <option key={condition} value={condition}>{condition}</option>
+                  ))}
+                </select>
               </label>
               <label>
                 <FieldLabel>{t('add.mintageYear')}</FieldLabel>
@@ -470,13 +473,6 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
             </p>
           </div>
         ))}
-
-        <datalist id="condition-suggestions">
-          <option value={t('add.conditionBU')} />
-          <option value={t('add.conditionProof')} />
-          <option value={t('add.conditionUNC')} />
-          <option value={t('add.conditionCirculated')} />
-        </datalist>
 
         {error && <p className="error-text">{error}</p>}
 
