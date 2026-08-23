@@ -396,7 +396,7 @@ input:focus, select:focus, textarea:focus, .search-input:focus {
 
 .btn:disabled {
   opacity: 0.6;
-  cursor: wait;
+  cursor: not-allowed;
 }
 
 .btn-primary {
