@@ -346,24 +346,40 @@ func (database *DB) BulkUpdateUnitFields(unitIDs []string, dealer string, storag
 }
 
 func (database *DB) SoftDeleteUnit(unitID string) error {
-	result, err := database.conn.Exec(`
-		UPDATE holding_units
-		SET deleted_at = ?
-		WHERE id = ? AND `+activeUnitClause,
-		time.Now().UTC().Format(time.RFC3339),
-		unitID,
-	)
+	return database.SoftDeleteUnits([]string{unitID})
+}
+
+func (database *DB) SoftDeleteUnits(unitIDs []string) error {
+	if len(unitIDs) == 0 {
+		return fmt.Errorf("at least one unit is required")
+	}
+	tx, err := database.conn.Begin()
 	if err != nil {
 		return err
 	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return err
+	defer tx.Rollback()
+
+	deletedAt := time.Now().UTC().Format(time.RFC3339)
+	for _, unitID := range unitIDs {
+		result, execErr := tx.Exec(`
+			UPDATE holding_units
+			SET deleted_at = ?
+			WHERE id = ? AND `+activeUnitClause,
+			deletedAt,
+			unitID,
+		)
+		if execErr != nil {
+			return execErr
+		}
+		affected, rowsErr := result.RowsAffected()
+		if rowsErr != nil {
+			return rowsErr
+		}
+		if affected == 0 {
+			return fmt.Errorf("unit not found")
+		}
 	}
-	if affected == 0 {
-		return fmt.Errorf("unit not found")
-	}
-	return nil
+	return tx.Commit()
 }
 
 func (database *DB) RestoreUnit(unitID string) error {

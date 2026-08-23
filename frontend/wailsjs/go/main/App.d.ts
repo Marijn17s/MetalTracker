@@ -20,6 +20,8 @@ export function DeleteAttachment(arg1:string):Promise<void>;
 
 export function DeleteHoldingUnit(arg1:string):Promise<void>;
 
+export function DeleteHoldingUnits(arg1:Array<string>):Promise<void>;
+
 export function DisableBiometricUnlock():Promise<void>;
 
 export function EnableBiometricUnlock(arg1:string):Promise<void>;

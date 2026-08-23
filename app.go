@@ -135,6 +135,10 @@ func (application *App) DeleteHoldingUnit(unitID string) error {
 	return application.services.DeleteHoldingUnit(unitID)
 }
 
+func (application *App) DeleteHoldingUnits(unitIDs []string) error {
+	return application.services.DeleteHoldingUnits(unitIDs)
+}
+
 func (application *App) RestoreHoldingUnit(unitID string) error {
 	return application.services.RestoreHoldingUnit(unitID)
 }

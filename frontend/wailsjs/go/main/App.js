@@ -34,6 +34,10 @@ export function DeleteHoldingUnit(arg1) {
   return window['go']['main']['App']['DeleteHoldingUnit'](arg1);
 }
 
+export function DeleteHoldingUnits(arg1) {
+  return window['go']['main']['App']['DeleteHoldingUnits'](arg1);
+}
+
 export function DisableBiometricUnlock() {
   return window['go']['main']['App']['DisableBiometricUnlock']();
 }

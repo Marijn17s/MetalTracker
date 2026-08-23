@@ -448,15 +448,24 @@ func (services *AppServices) UpdateHoldingUnit(request domain.UpdateHoldingUnitR
 }
 
 func (services *AppServices) DeleteHoldingUnit(unitID string) error {
-	if unitID == "" {
-		return apperr.Validation("unit id is required")
+	return services.DeleteHoldingUnits([]string{unitID})
+}
+
+func (services *AppServices) DeleteHoldingUnits(unitIDs []string) error {
+	if len(unitIDs) == 0 {
+		return apperr.Validation("at least one unit is required")
+	}
+	for _, unitID := range unitIDs {
+		if unitID == "" {
+			return apperr.Validation("unit id is required")
+		}
 	}
 	services.mu.Lock()
 	defer services.mu.Unlock()
 	if err := services.requireUnlockedLocked(); err != nil {
 		return mapError(err)
 	}
-	if err := services.vaultDB.SoftDeleteUnit(unitID); err != nil {
+	if err := services.vaultDB.SoftDeleteUnits(unitIDs); err != nil {
 		return apperr.NotFound(err.Error())
 	}
 	return mapError(services.vault.Persist())

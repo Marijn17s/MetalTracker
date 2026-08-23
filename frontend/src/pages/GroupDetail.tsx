@@ -1,10 +1,12 @@
 import {FormEvent, useEffect, useMemo, useState} from 'react';
 import {
   BulkUpdateHoldingUnits,
+  DeleteHoldingUnits,
   GetSettings,
   ListUnitsInGroup,
   SellUnits,
 } from '../../wailsjs/go/main/App';
+import {ConfirmDialog} from '../components/ConfirmDialog';
 import {Modal} from '../components/Modal';
 import {PriceStatusBanner} from '../components/PriceStatusBanner';
 import {useLocale} from '../i18n/LocaleContext';
@@ -30,9 +32,10 @@ interface GroupDetailProps {
   onOpenUnit: (unitId: string) => void;
   onAddMore: (prefill: AddInvestmentPrefill) => void;
   onChanged: () => void;
+  onDeleted: (unitIds: string[]) => void;
 }
 
-export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChanged}: GroupDetailProps) {
+export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChanged, onDeleted}: GroupDetailProps) {
   const {t} = useLocale();
   const [units, setUnits] = useState<UnitValuation[]>([]);
   const [spotPriceUnit, setSpotPriceUnit] = useState<SpotPriceUnit>('kilogram');
@@ -40,6 +43,7 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showBulkSell, setShowBulkSell] = useState(false);
   const [showBulkEdit, setShowBulkEdit] = useState(false);
+  const [showBulkDelete, setShowBulkDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [soldAt, setSoldAt] = useState(todayISO());
   const [uniformPrice, setUniformPrice] = useState(true);
@@ -169,6 +173,22 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
     }
   }
 
+  async function handleBulkDelete() {
+    if (selectedHeld.length === 0) return;
+    setBusy(true);
+    setError('');
+    try {
+      const unitIds = selectedHeld.map((unit) => unit.id);
+      await DeleteHoldingUnits(unitIds);
+      setShowBulkDelete(false);
+      clearSelection();
+      onDeleted(unitIds);
+    } catch (err) {
+      setError(formatAppError(err));
+      setBusy(false);
+    }
+  }
+
   function handleAddMore() {
     if (!sample) return;
     onAddMore({
@@ -268,6 +288,14 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
               onClick={openBulkSell}
             >
               {t('group.bulkSell')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-danger-text"
+              disabled={selectedHeld.length === 0}
+              onClick={() => setShowBulkDelete(true)}
+            >
+              {t('group.bulkDelete')}
             </button>
           </div>
         </div>
@@ -412,6 +440,18 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
             </div>
           </form>
         </Modal>
+      )}
+
+      {showBulkDelete && (
+        <ConfirmDialog
+          title={t('group.bulkDeleteTitle')}
+          message={t('group.bulkDeleteBody')}
+          confirmLabel={t('group.deleteAction')}
+          danger
+          busy={busy}
+          onCancel={() => setShowBulkDelete(false)}
+          onConfirm={handleBulkDelete}
+        />
       )}
     </div>
   );

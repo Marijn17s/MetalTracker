@@ -355,6 +355,7 @@ const english = {
   'group.selected': '{count} selected',
   'group.bulkEdit': 'Bulk edit',
   'group.bulkSell': 'Bulk sell',
+  'group.bulkDelete': 'Bulk delete',
   'group.selectAria': 'Select unit bought {date}',
   'group.soldUnit': 'Sold unit',
   'group.heldUnit': 'Held unit',
@@ -372,6 +373,9 @@ const english = {
   'group.storage': 'Storage location',
   'group.notes': 'Notes',
   'group.apply': 'Apply',
+  'group.bulkDeleteTitle': 'Delete selected holdings?',
+  'group.bulkDeleteBody': 'The selected units move to Recently deleted in Settings. You can restore them later or permanently delete them there.',
+  'group.deleteAction': 'Delete',
 
   'sold.eyebrow': 'Inventory',
   'sold.title': 'Sold archive',
@@ -425,6 +429,7 @@ const english = {
   'confirm.working': 'Working...',
   'toast.dismiss': 'Dismiss',
   'toast.deleted': 'Unit moved to Recently deleted',
+  'toast.deletedMany': '{count} units moved to Recently deleted',
   'toast.undo': 'Undo',
 
   'common.cancel': 'Cancel',

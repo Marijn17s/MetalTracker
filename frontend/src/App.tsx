@@ -260,6 +260,21 @@ function AppShell() {
               setView('add');
             }}
             onChanged={() => setHoldingsRefresh((value) => value + 1)}
+            onDeleted={(deletedUnitIds) => {
+              setHoldingsRefresh((value) => value + 1);
+              showToast({
+                message: deletedUnitIds.length === 1
+                  ? t('toast.deleted')
+                  : t('toast.deletedMany', {count: deletedUnitIds.length}),
+                actionLabel: t('toast.undo'),
+                onAction: async () => {
+                  for (const unitId of deletedUnitIds) {
+                    await RestoreHoldingUnit(unitId);
+                  }
+                  setHoldingsRefresh((value) => value + 1);
+                },
+              });
+            }}
           />
         )}
         {view === 'unit' && (
