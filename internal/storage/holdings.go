@@ -215,6 +215,20 @@ func (database *DB) ListDeletedUnits() ([]domain.HoldingUnit, error) {
 	return scanUnits(rows)
 }
 
+func (database *DB) ListExpiredDeletedUnits(now time.Time) ([]domain.HoldingUnit, error) {
+	units, err := database.ListDeletedUnits()
+	if err != nil {
+		return nil, err
+	}
+	expired := make([]domain.HoldingUnit, 0)
+	for _, unit := range units {
+		if domain.SoftDeletedExpired(unit.DeletedAt, now) {
+			expired = append(expired, unit)
+		}
+	}
+	return expired, nil
+}
+
 func (database *DB) GetUnit(unitID string) (domain.HoldingUnit, error) {
 	row := database.conn.QueryRow(`
 		SELECT `+unitSelectColumns+`

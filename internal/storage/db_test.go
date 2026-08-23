@@ -91,3 +91,82 @@ func TestMigrationsAndOrphanCleanup(t *testing.T) {
 		t.Fatalf("expected 1 orphan deleted, got %d", deleted)
 	}
 }
+
+func TestListExpiredDeletedUnits(t *testing.T) {
+	dir := t.TempDir()
+	database, err := Open(filepath.Join(dir, "vault.db"))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer database.Close()
+
+	prepared, err := PrepareLines([]domain.InvestmentLineInput{{
+		Metal:              domain.MetalGold,
+		Form:               domain.FormBar,
+		Weight:             1,
+		WeightUnit:         domain.WeightUnitTroyOz,
+		Purity:             999.9,
+		Quantity:           1,
+		TotalPurchasePrice: 2000,
+		TotalSpotWorth:     1900,
+		SpotWorthProvided:  true,
+	}})
+	if err != nil {
+		t.Fatalf("prepare: %v", err)
+	}
+
+	if _, err := database.CreateInvestment(domain.CreateInvestmentRequest{
+		PurchasedAt: time.Now().UTC().Format("2006-01-02"),
+		Currency:    domain.CurrencyEUR,
+	}, prepared); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	units, err := database.ListUnits()
+	if err != nil || len(units) != 1 {
+		t.Fatalf("units: %v len=%d", err, len(units))
+	}
+	unitID := units[0].ID
+	if err := database.SoftDeleteUnit(unitID); err != nil {
+		t.Fatalf("soft delete: %v", err)
+	}
+
+	now := time.Now().UTC()
+	expired, err := database.ListExpiredDeletedUnits(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(expired) != 0 {
+		t.Fatalf("expected no expired units immediately after delete, got %d", len(expired))
+	}
+
+	if _, err := database.conn.Exec(
+		`UPDATE holding_units SET deleted_at = ? WHERE id = ?`,
+		now.Add(-29*24*time.Hour).Format(time.RFC3339),
+		unitID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	expired, err = database.ListExpiredDeletedUnits(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(expired) != 0 {
+		t.Fatalf("expected a unit deleted 29 days ago to still be recoverable, got %d", len(expired))
+	}
+
+	if _, err := database.conn.Exec(
+		`UPDATE holding_units SET deleted_at = ? WHERE id = ?`,
+		now.Add(-domain.SoftDeletedUnitRetention).Format(time.RFC3339),
+		unitID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	expired, err = database.ListExpiredDeletedUnits(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(expired) != 1 || expired[0].ID != unitID {
+		t.Fatalf("expected the unit deleted 30 days ago to be expired")
+	}
+}

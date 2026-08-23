@@ -124,7 +124,7 @@ func (services *AppServices) UnlockWithBiometric() error {
 	if err := services.applySettingsToPriceLayerLocked(); err != nil {
 		return err
 	}
-	_, _ = services.vaultDB.DeleteOrphanInvestments()
+	services.afterUnlockMaintenanceLocked()
 	services.startAutoLockLocked()
 	return nil
 }

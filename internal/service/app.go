@@ -126,7 +126,7 @@ func (services *AppServices) Unlock(pin string) error {
 	if err := services.applySettingsToPriceLayerLocked(); err != nil {
 		return err
 	}
-	_, _ = services.vaultDB.DeleteOrphanInvestments()
+	services.afterUnlockMaintenanceLocked()
 	services.startAutoLockLocked()
 	return nil
 }
@@ -158,7 +158,7 @@ func (services *AppServices) RecoverWithKey(recoveryKey string, newPIN string) e
 	if err := services.applySettingsToPriceLayerLocked(); err != nil {
 		return mapError(err)
 	}
-	_, _ = services.vaultDB.DeleteOrphanInvestments()
+	services.afterUnlockMaintenanceLocked()
 	if err := services.vault.Persist(); err != nil {
 		return mapError(err)
 	}
@@ -246,6 +246,9 @@ func (services *AppServices) startAutoLockLocked() {
 					services.mu.Unlock()
 					return
 				}
+				services.mu.Lock()
+				_ = services.purgeExpiredDeletedUnitsLocked()
+				services.mu.Unlock()
 			}
 		}
 	}()
@@ -256,6 +259,14 @@ func (services *AppServices) stopAutoLockLocked() {
 		close(services.autoLockStop)
 		services.autoLockStop = nil
 	}
+}
+
+func (services *AppServices) afterUnlockMaintenanceLocked() {
+	if services.vaultDB == nil {
+		return
+	}
+	_, _ = services.vaultDB.DeleteOrphanInvestments()
+	_ = services.purgeExpiredDeletedUnitsLocked()
 }
 
 func (services *AppServices) withDB(action func(database *storage.DB) error) error {

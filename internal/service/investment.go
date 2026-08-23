@@ -495,6 +495,13 @@ func (services *AppServices) PurgeHoldingUnit(unitID string) error {
 	if err := services.requireUnlockedLocked(); err != nil {
 		return mapError(err)
 	}
+	if err := services.purgeHoldingUnitLocked(unitID); err != nil {
+		return err
+	}
+	return mapError(services.vault.Persist())
+}
+
+func (services *AppServices) purgeHoldingUnitLocked(unitID string) error {
 	existing, err := services.vaultDB.GetUnitIncludingDeleted(unitID)
 	if err != nil {
 		return apperr.NotFound(err.Error())
@@ -532,7 +539,26 @@ func (services *AppServices) PurgeHoldingUnit(unitID string) error {
 			_ = services.removeAttachmentsForOwnerLocked(domain.AttachmentOwnerInvestment, existing.InvestmentID)
 		}
 	}
-	return mapError(services.vault.Persist())
+	return nil
+}
+
+func (services *AppServices) purgeExpiredDeletedUnitsLocked() error {
+	if services.vaultDB == nil {
+		return nil
+	}
+	expired, err := services.vaultDB.ListExpiredDeletedUnits(time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	if len(expired) == 0 {
+		return nil
+	}
+	for _, unit := range expired {
+		if err := services.purgeHoldingUnitLocked(unit.ID); err != nil {
+			return err
+		}
+	}
+	return services.vault.Persist()
 }
 
 func (services *AppServices) ListRecentlyDeleted() ([]domain.UnitValuation, error) {
@@ -541,6 +567,7 @@ func (services *AppServices) ListRecentlyDeleted() ([]domain.UnitValuation, erro
 	if err := services.requireUnlockedLocked(); err != nil {
 		return nil, mapError(err)
 	}
+	_ = services.purgeExpiredDeletedUnitsLocked()
 	units, err := services.vaultDB.ListDeletedUnits()
 	if err != nil {
 		return nil, mapError(err)

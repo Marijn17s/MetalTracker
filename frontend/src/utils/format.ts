@@ -98,6 +98,20 @@ export function profitClass(value: number): string {
   return 'profit-neutral';
 }
 
+export const SOFT_DELETED_RETENTION_DAYS = 30;
+
+export function softDeletedDaysRemaining(deletedAt?: string, now = Date.now()): number | null {
+  if (!deletedAt) {
+    return null;
+  }
+  const deleted = new Date(deletedAt);
+  if (Number.isNaN(deleted.getTime())) {
+    return null;
+  }
+  const expiresAt = deleted.getTime() + SOFT_DELETED_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  return Math.max(0, Math.ceil((expiresAt - now) / (24 * 60 * 60 * 1000)));
+}
+
 export function formatDate(value?: string): string {
   if (!value) return '-';
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`);

@@ -22,6 +22,7 @@ import {isCompletePin, PinInput} from '../components/PinInput';
 import {showToast} from '../components/Toast';
 import {UpdateDialog} from '../components/UpdateDialog';
 import {useLocale} from '../i18n/LocaleContext';
+import {TranslationKey} from '../i18n/translations';
 import {
   AppSettings,
   BackupManifest,
@@ -35,7 +36,7 @@ import {
   UpdateCheckResult,
 } from '../types';
 import {formatAppError, formatUserMessage, isUserCancelled} from '../utils/errors';
-import {formatDate, formatWeight, formLabel, metalLabel, NumericInputValue, numericInputValue} from '../utils/format';
+import {formatDate, formatWeight, formLabel, metalLabel, NumericInputValue, numericInputValue, softDeletedDaysRemaining} from '../utils/format';
 import {applyTheme} from '../utils/theme';
 import {subscribeUpdateDownloadProgress, UpdateDownloadProgress} from '../utils/updateProgress';
 
@@ -47,6 +48,20 @@ interface SettingsProps {
 type SettingsForm = Omit<AppSettings, 'autoLockMinutes'> & {
   autoLockMinutes: NumericInputValue;
 };
+
+function deletedExpiryLabel(
+  deletedAt: string | undefined,
+  translate: (key: TranslationKey, replacements?: Record<string, string | number>) => string,
+): string {
+  const daysRemaining = softDeletedDaysRemaining(deletedAt);
+  if (daysRemaining === null) {
+    return '';
+  }
+  if (daysRemaining === 0) {
+    return translate('settings.deletedExpiresToday');
+  }
+  return translate('settings.deletedExpiresIn', {days: daysRemaining});
+}
 
 export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
   const {t} = useLocale();
@@ -491,49 +506,53 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
           <p className="muted">{t('settings.recentlyDeletedEmpty')}</p>
         )}
         <div className="deleted-list">
-          {deletedUnits.map((unit) => (
-            <div key={unit.id} className="deleted-row">
-              <div>
-                <strong>
-                  {unit.productName || `${metalLabel(unit.metal)} ${formLabel(unit.form)}`}
-                </strong>
-                <p className="muted small">
-                  {formatWeight(unit.weightGrams)} - {t('settings.boughtDeleted', {
-                    bought: formatDate(unit.purchasedAt),
-                    deleted: unit.deletedAt ? formatDate(unit.deletedAt) : t('common.emDash'),
-                  })}
-                </p>
+          {deletedUnits.map((unit) => {
+            const expiryLabel = deletedExpiryLabel(unit.deletedAt, t);
+            return (
+              <div key={unit.id} className="deleted-row">
+                <div>
+                  <strong>
+                    {unit.productName || `${metalLabel(unit.metal)} ${formLabel(unit.form)}`}
+                  </strong>
+                  <p className="muted small">
+                    {formatWeight(unit.weightGrams)} - {t('settings.boughtDeleted', {
+                      bought: formatDate(unit.purchasedAt),
+                      deleted: unit.deletedAt ? formatDate(unit.deletedAt) : t('common.emDash'),
+                    })}
+                    {expiryLabel ? ` - ${expiryLabel}` : ''}
+                  </p>
+                </div>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={deletedBusyId === unit.id}
+                    onClick={() => {
+                      setDeletedBusyId(unit.id);
+                      setDeletedError('');
+                      RestoreHoldingUnit(unit.id)
+                        .then(() => {
+                          loadDeleted();
+                          onInventoryChanged?.();
+                        })
+                        .catch((err) => setDeletedError(formatAppError(err)))
+                        .finally(() => setDeletedBusyId(''));
+                    }}
+                  >
+                    {t('settings.restore')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={deletedBusyId === unit.id}
+                    onClick={() => setPurgeTargetId(unit.id)}
+                  >
+                    {t('settings.purgeAction')}
+                  </button>
+                </div>
               </div>
-              <div className="button-row">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={deletedBusyId === unit.id}
-                  onClick={() => {
-                    setDeletedBusyId(unit.id);
-                    setDeletedError('');
-                    RestoreHoldingUnit(unit.id)
-                      .then(() => {
-                        loadDeleted();
-                        onInventoryChanged?.();
-                      })
-                      .catch((err) => setDeletedError(formatAppError(err)))
-                      .finally(() => setDeletedBusyId(''));
-                  }}
-                >
-                  {t('settings.restore')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  disabled={deletedBusyId === unit.id}
-                  onClick={() => setPurgeTargetId(unit.id)}
-                >
-                  {t('settings.purgeAction')}
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
