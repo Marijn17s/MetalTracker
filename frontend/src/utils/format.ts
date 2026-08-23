@@ -194,10 +194,37 @@ export function normalizePurity(purity: number): number {
   return purity;
 }
 
+/** Stored purity (fraction, percent, or parts per thousand) as a 0-100 percentage. */
+export function storedPurityToPercent(purity: number): number {
+  if (!Number.isFinite(purity) || purity <= 0) return 0;
+  return Math.round(normalizePurity(purity) * 1_000_000) / 10_000;
+}
+
+/** User-entered percentage back to parts per thousand for API/storage. */
+export function percentToPartsPerThousand(percent: number): number {
+  return Math.round(percent * 1000) / 100;
+}
+
+export function formatPurityPercent(purity: number): string {
+  return `${new Intl.NumberFormat(activeIntlLocale, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 4,
+  }).format(storedPurityToPercent(purity))}%`;
+}
+
+export function isValidPurityPercent(percent: number): boolean {
+  return Number.isFinite(percent) && percent > 0 && percent <= 100;
+}
+
 export function isUnusualPurity(purity: number): boolean {
   const normalized = normalizePurity(purity);
   if (normalized <= 0 || normalized > 1) return true;
   if (normalized >= 0.999) return false;
   const commonValues = [0.995, 0.99, 0.925, 0.9, 0.835, 0.8];
   return !commonValues.some((value) => Math.abs(normalized - value) < 0.001);
+}
+
+export function isUnusualPurityPercent(percent: number): boolean {
+  if (!isValidPurityPercent(percent)) return false;
+  return isUnusualPurity(percentToPartsPerThousand(percent));
 }

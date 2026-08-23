@@ -28,12 +28,17 @@ import {
   formatFineWeight,
   formatMoney,
   formatPercent,
+  formatPurityPercent,
   formatWeight,
   formLabel,
   isUnusualPurity,
+  isUnusualPurityPercent,
+  isValidPurityPercent,
   metalLabel,
+  percentToPartsPerThousand,
   profitClass,
   spotUnitLabel,
+  storedPurityToPercent,
   todayISO,
 } from '../utils/format';
 
@@ -78,7 +83,7 @@ function toEditForm(unit: UnitValuation): EditFormState {
     form: unit.form,
     weight: unit.weightGrams,
     weightUnit: 'g',
-    purity: unit.purity <= 1 ? unit.purity * 1000 : unit.purity,
+    purity: storedPurityToPercent(unit.purity),
     brand: unit.brand,
     productName: unit.productName,
     purchasePrice: unit.purchasePrice,
@@ -150,8 +155,12 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
   async function handleEdit(event: FormEvent) {
     event.preventDefault();
     if (!editForm) return;
-    setBusy(true);
     setError('');
+    if (!isValidPurityPercent(editForm.purity)) {
+      setError(t('add.invalidPurity'));
+      return;
+    }
+    setBusy(true);
     try {
       await UpdateHoldingUnit({
         unitId,
@@ -159,7 +168,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
         form: editForm.form,
         weight: editForm.weight,
         weightUnit: editForm.weightUnit,
-        purity: editForm.purity,
+        purity: percentToPartsPerThousand(editForm.purity),
         brand: editForm.brand,
         productName: editForm.productName,
         purchasePrice: editForm.isGift ? 0 : editForm.purchasePrice,
@@ -232,7 +241,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
               metal: unit.metal,
               form: unit.form,
               weightGrams: unit.weightGrams,
-              purity: unit.purity <= 1 ? unit.purity * 1000 : unit.purity,
+              purity: storedPurityToPercent(unit.purity),
               brand: unit.brand || '',
               productName: unit.productName || '',
               condition: unit.condition || '',
@@ -324,7 +333,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
           <div><dt>{t('unit.notes')}</dt><dd>{unit.notes || t('common.emDash')}</dd></div>
           <div>
             <dt>{t('add.purity')}</dt>
-            <dd>{unit.purity}{isUnusualPurity(unit.purity) ? ` ${t('unit.unusual')}` : ''}</dd>
+            <dd>{formatPurityPercent(unit.purity)}{isUnusualPurity(unit.purity) ? ` ${t('unit.unusual')}` : ''}</dd>
           </div>
         </dl>
       </section>
@@ -431,14 +440,23 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
               </label>
               <label>
                 {t('add.purity')}
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={editForm.purity}
-                  onChange={(event) => setEditForm({...editForm, purity: Number(event.target.value)})}
-                />
-                {isUnusualPurity(editForm.purity) && (
+                <div className="input-with-suffix">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    value={editForm.purity}
+                    onChange={(event) => setEditForm({...editForm, purity: Number(event.target.value)})}
+                    required
+                    aria-invalid={!isValidPurityPercent(editForm.purity)}
+                  />
+                  <span className="input-suffix" aria-hidden="true">%</span>
+                </div>
+                {!isValidPurityPercent(editForm.purity) && (
+                  <span className="field-warning">{t('add.invalidPurity')}</span>
+                )}
+                {isUnusualPurityPercent(editForm.purity) && (
                   <span className="field-warning">{t('add.unusualPurity')}</span>
                 )}
               </label>

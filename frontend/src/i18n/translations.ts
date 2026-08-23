@@ -273,6 +273,7 @@ const english = {
   'add.condition': 'Condition',
   'add.mintageYear': 'Mintage year',
   'add.unusualPurity': 'Unusual purity - double-check before saving.',
+  'add.invalidPurity': 'Enter a valid purity between 0 and 100%.',
   'add.createsUnits': 'Creates {count} separately trackable unit(s) for this line.',
   'add.addLine': '+ Add product line',
   'add.saving': 'Saving...',

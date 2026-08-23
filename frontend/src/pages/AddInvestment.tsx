@@ -13,7 +13,14 @@ import {
   WeightUnit,
 } from '../types';
 import {formatAppError} from '../utils/errors';
-import {formatMoney, isUnusualPurity, todayISO} from '../utils/format';
+import {
+  formatMoney,
+  isUnusualPurityPercent,
+  isValidPurityPercent,
+  percentToPartsPerThousand,
+  storedPurityToPercent,
+  todayISO,
+} from '../utils/format';
 
 interface AddInvestmentProps {
   onCreated: () => void;
@@ -45,7 +52,7 @@ function emptyLine(): InvestmentLineForm {
     form: 'bar',
     weight: 1,
     weightUnit: 'g',
-    purity: 999.9,
+    purity: 99.99,
     brand: '',
     productName: '',
     quantity: 1,
@@ -66,7 +73,7 @@ function lineFromPrefill(prefill: AddInvestmentPrefill): InvestmentLineForm {
     form: prefill.form,
     weight: prefill.weightGrams,
     weightUnit: 'g',
-    purity: prefill.purity,
+    purity: storedPurityToPercent(prefill.purity),
     brand: prefill.brand,
     productName: prefill.productName,
     condition: prefill.condition || '',
@@ -127,6 +134,15 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError('');
+
+    const hasInvalidPurity = lines.some((line) => (
+      line.purity === '' || !isValidPurityPercent(Number(line.purity))
+    ));
+    if (hasInvalidPurity) {
+      setError(t('add.invalidPurity'));
+      return;
+    }
+
     setBusy(true);
 
     const request: CreateInvestmentRequest = {
@@ -137,7 +153,7 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
       lines: lines.map((line) => ({
         ...line,
         weight: Number(line.weight),
-        purity: Number(line.purity),
+        purity: percentToPartsPerThousand(Number(line.purity)),
         quantity: Number(line.quantity),
         totalPurchasePrice: line.isGift ? 0 : Number(line.totalPurchasePrice),
         mintageYear: line.mintageYear === '' ? 0 : Number(line.mintageYear),
@@ -335,16 +351,24 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
               </label>
               <label>
                 <FieldLabel required>{t('add.purity')}</FieldLabel>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={line.purity}
-                  onChange={(event) => updateLine(index, {purity: numericInputValue(event.target.value)})}
-                  required
-                  enterKeyHint="next"
-                />
-                {line.purity !== '' && isUnusualPurity(line.purity) && (
+                <div className="input-with-suffix">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    value={line.purity}
+                    onChange={(event) => updateLine(index, {purity: numericInputValue(event.target.value)})}
+                    required
+                    enterKeyHint="next"
+                    aria-invalid={line.purity !== '' && !isValidPurityPercent(Number(line.purity))}
+                  />
+                  <span className="input-suffix" aria-hidden="true">%</span>
+                </div>
+                {line.purity !== '' && !isValidPurityPercent(Number(line.purity)) && (
+                  <span className="field-warning">{t('add.invalidPurity')}</span>
+                )}
+                {line.purity !== '' && isUnusualPurityPercent(Number(line.purity)) && (
                   <span className="field-warning">{t('add.unusualPurity')}</span>
                 )}
               </label>

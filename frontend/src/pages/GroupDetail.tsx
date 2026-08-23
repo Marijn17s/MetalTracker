@@ -20,6 +20,7 @@ import {
   metalLabel,
   profitClass,
   spotUnitLabel,
+  storedPurityToPercent,
   todayISO,
 } from '../utils/format';
 
@@ -174,7 +175,7 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
       metal: sample.metal,
       form: sample.form,
       weightGrams: sample.weightGrams,
-      purity: sample.purity <= 1 ? sample.purity * 1000 : sample.purity,
+      purity: storedPurityToPercent(sample.purity),
       brand: sample.brand || '',
       productName: sample.productName || '',
       condition: sample.condition || '',

@@ -592,6 +592,27 @@ input:focus, select:focus, textarea:focus, .search-input:focus {
   color: var(--danger);
 }
 
+.input-with-suffix {
+  position: relative;
+}
+
+.input-with-suffix input {
+  padding-right: 2.1rem;
+}
+
+.input-with-suffix .input-suffix {
+  position: absolute;
+  top: 50%;
+  right: 0.9rem;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+input[aria-invalid="true"] {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+}
+
 .holding-metrics .small {
   display: block;
   margin-top: 0.2rem;
