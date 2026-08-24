@@ -1,6 +1,8 @@
 import {useEffect, useMemo, useState} from 'react';
 import {GetHoldingsFilterOptions, ListSoldArchive} from '../../wailsjs/go/main/App';
+import {EmptyState} from '../components/EmptyState';
 import {InventoryToolbar, SortDirection} from '../components/InventoryToolbar';
+import {RowSkeletonList} from '../components/Skeleton';
 import {useLocale} from '../i18n/LocaleContext';
 import {Form, MetalSymbol, UnitValuation} from '../types';
 import {formatAppError} from '../utils/errors';
@@ -189,13 +191,18 @@ export function SoldArchive({onOpenUnit}: SoldArchiveProps) {
       />
 
       {error && <p className="error-text">{error}</p>}
-      {loading && <p className="muted">{t('sold.loading')}</p>}
+      {loading && <RowSkeletonList />}
 
       {!loading && sortedUnits.length === 0 && (
-        <div className="glass panel empty-state">
-          <h2>{emptyMessage.title}</h2>
-          <p className="muted">{emptyMessage.body}</p>
-        </div>
+        <EmptyState
+          title={emptyMessage.title}
+          body={emptyMessage.body}
+          icon={
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M4 4h16v2H4V4zm0 4h10v2H4V8zm0 4h16v2H4v-2zm0 4h10v2H4v-2z" />
+            </svg>
+          }
+        />
       )}
 
       <div className="holdings-list">

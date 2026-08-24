@@ -391,6 +391,7 @@ export type AppView =
   | 'add'
   | 'group'
   | 'unit'
+  | 'unit-edit'
   | 'monthly'
   | 'settings'
   | 'help';

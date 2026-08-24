@@ -23,6 +23,7 @@ import {Monthly} from './pages/Monthly';
 import {Settings} from './pages/Settings';
 import {SoldArchive} from './pages/SoldArchive';
 import {UnitDetail} from './pages/UnitDetail';
+import {UnitEdit} from './pages/UnitEdit';
 import {AddInvestmentPrefill, AppSettings, AppView, UpdateCheckResult} from './types';
 import {formatAppError} from './utils/errors';
 import {applyTheme} from './utils/theme';
@@ -157,15 +158,72 @@ function AppShell() {
 
   useEffect(() => {
     if (!unlocked) return;
+    function isTypingTarget(target: EventTarget | null): boolean {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    }
+
     function onKeyDown(event: KeyboardEvent) {
-      if (!(event.ctrlKey || event.metaKey)) return;
-      if (event.key.toLowerCase() !== 'l') return;
-      event.preventDefault();
-      void handleLock();
+      const command = event.ctrlKey || event.metaKey;
+      if (event.key === 'Escape' && !command) {
+        if (isTypingTarget(event.target)) return;
+        if (view === 'unit-edit') {
+          event.preventDefault();
+          setView('unit');
+          return;
+        }
+        if (view === 'unit') {
+          event.preventDefault();
+          setView(unitBackView);
+          return;
+        }
+        if (view === 'group') {
+          event.preventDefault();
+          setView('holdings');
+        }
+        return;
+      }
+      if (!command) return;
+      if (event.key.toLowerCase() === 'l') {
+        event.preventDefault();
+        void handleLock();
+        return;
+      }
+      if (event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        setView('add');
+        return;
+      }
+      if (event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        const search = document.querySelector<HTMLInputElement>('[data-inventory-search]');
+        search?.focus();
+        return;
+      }
+      if (event.key === ',') {
+        event.preventDefault();
+        setView('settings');
+        return;
+      }
+      const viewByDigit: Record<string, AppView> = {
+        '1': 'dashboard',
+        '2': 'holdings',
+        '3': 'sold',
+        '4': 'add',
+        '5': 'monthly',
+        '6': 'settings',
+        '7': 'help',
+      };
+      const nextView = viewByDigit[event.key];
+      if (nextView) {
+        event.preventDefault();
+        setView(nextView);
+      }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [unlocked, handleLock]);
+  }, [unlocked, handleLock, view, unitBackView]);
 
   if (checking) {
     return (
@@ -195,8 +253,31 @@ function AppShell() {
     <>
       <Shell
         view={view}
-        holdingsStackActive={view === 'group' || (view === 'unit' && unitBackView === 'group')}
-        soldStackActive={view === 'sold' || (view === 'unit' && unitBackView === 'sold')}
+        holdingsStackActive={view === 'group' || view === 'unit-edit' || (view === 'unit' && unitBackView === 'group')}
+        soldStackActive={view === 'sold' || (view === 'unit' && unitBackView === 'sold') || (view === 'unit-edit' && unitBackView === 'sold')}
+        breadcrumbs={
+          view === 'group' || view === 'unit' || view === 'unit-edit'
+            ? [
+              {
+                label: view !== 'group' && unitBackView === 'sold' ? t('nav.sold') : t('nav.holdings'),
+                onClick: () => setView(view !== 'group' && unitBackView === 'sold' ? 'sold' : 'holdings'),
+              },
+              ...(view === 'group'
+                ? [{label: t('group.eyebrow')}]
+                : [{
+                  label: t('group.eyebrow'),
+                  onClick: unitBackView === 'sold' ? undefined : () => setView('group'),
+                }]),
+              ...(view === 'unit' || view === 'unit-edit'
+                ? [{
+                  label: t('unit.eyebrow'),
+                  onClick: view === 'unit-edit' ? () => setView('unit') : undefined,
+                }]
+                : []),
+              ...(view === 'unit-edit' ? [{label: t('unit.edit')}] : []),
+            ]
+            : undefined
+        }
         onNavigate={(next) => {
           setView(next);
           if (next === 'holdings' || next === 'sold') {
@@ -219,6 +300,7 @@ function AppShell() {
               setSelectedProductKey(productKey);
               setView('group');
             }}
+            onAdd={() => setView('add')}
           />
         )}
         {view === 'sold' && (
@@ -254,6 +336,7 @@ function AppShell() {
                 setView('holdings');
               }
               showToast({
+                tone: 'info',
                 message: deletedUnitIds.length === 1
                   ? t('toast.deleted')
                   : t('toast.deletedMany', {count: deletedUnitIds.length}),
@@ -285,6 +368,7 @@ function AppShell() {
                 setView('group');
               }
               showToast({
+                tone: 'info',
                 message: t('toast.deleted'),
                 actionLabel: t('toast.undo'),
                 onAction: async () => {
@@ -297,6 +381,17 @@ function AppShell() {
               setAddPrefill(prefill);
               setView('add');
             }}
+            onEdit={() => setView('unit-edit')}
+          />
+        )}
+        {view === 'unit-edit' && (
+          <UnitEdit
+            unitId={selectedUnitId}
+            onBack={() => setView('unit')}
+            onSaved={() => {
+              setHoldingsRefresh((value) => value + 1);
+              setView('unit');
+            }}
           />
         )}
         {view === 'add' && (
@@ -306,7 +401,7 @@ function AppShell() {
             onPrefillConsumed={clearAddPrefill}
           />
         )}
-        {view === 'monthly' && <Monthly />}
+        {view === 'monthly' && <Monthly onAdd={() => setView('add')} />}
         {view === 'settings' && (
           <Settings
             onInventoryChanged={() => setHoldingsRefresh((value) => value + 1)}
@@ -315,7 +410,6 @@ function AppShell() {
         )}
         {view === 'help' && <Help />}
       </Shell>
-      <ToastHost />
       {showStartupUpdate && startupUpdate?.available && (
         <UpdateDialog
           version={startupUpdate.latestVersion}
@@ -338,6 +432,7 @@ function App() {
   return (
     <LocaleProvider>
       <AppShell />
+      <ToastHost />
     </LocaleProvider>
   );
 }

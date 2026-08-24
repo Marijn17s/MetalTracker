@@ -2,6 +2,7 @@ import {useLocale} from '../i18n/LocaleContext';
 
 export function Help() {
   const {t} = useLocale();
+  const shortcutModifier = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl';
 
   return (
     <div className="page-stack">
@@ -40,6 +41,36 @@ export function Help() {
         <article className="glass panel">
           <h2>{t('help.updatesTitle')}</h2>
           <p>{t('help.updatesBody')}</p>
+        </article>
+        <article className="glass panel">
+          <h2>{t('help.shortcutsTitle')}</h2>
+          <p>{t('help.shortcutsBody')}</p>
+          <ul className="help-shortcut-list">
+            <li>
+              <span>{t('help.shortcutLock')}</span>
+              <kbd>{shortcutModifier}+L</kbd>
+            </li>
+            <li>
+              <span>{t('help.shortcutNew')}</span>
+              <kbd>{shortcutModifier}+N</kbd>
+            </li>
+            <li>
+              <span>{t('help.shortcutSearch')}</span>
+              <kbd>{shortcutModifier}+F</kbd>
+            </li>
+            <li>
+              <span>{t('help.shortcutSettings')}</span>
+              <kbd>{shortcutModifier}+,</kbd>
+            </li>
+            <li>
+              <span>{t('help.shortcutBack')}</span>
+              <kbd>Esc</kbd>
+            </li>
+            <li>
+              <span>{t('help.shortcutViews')}</span>
+              <kbd>{shortcutModifier}+1…7</kbd>
+            </li>
+          </ul>
         </article>
       </div>
     </div>

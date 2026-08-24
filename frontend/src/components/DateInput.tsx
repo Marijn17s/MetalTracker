@@ -1,5 +1,6 @@
-import {Calendar} from 'lucide-react';
-import {ClipboardEvent, forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {Calendar, ChevronLeft, ChevronRight} from 'lucide-react';
+import {ClipboardEvent, CSSProperties, forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {useLocale} from '../i18n/LocaleContext';
 import {
   DateInputParts,
@@ -28,6 +29,56 @@ function wrap(value: number, min: number, max: number): number {
   if (value < min) return max;
   if (value > max) return min;
   return value;
+}
+
+function parseISODate(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function toISODate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function addMonths(date: Date, delta: number): Date {
+  return new Date(date.getFullYear(), date.getMonth() + delta, 1);
+}
+
+function weekdayLabels(): string[] {
+  const formatter = new Intl.DateTimeFormat(undefined, {weekday: 'short'});
+  return Array.from({length: 7}, (_, index) => formatter.format(new Date(Date.UTC(2021, 2, 1 + index))));
+}
+
+function monthTitle(date: Date): string {
+  return new Intl.DateTimeFormat(undefined, {month: 'long', year: 'numeric'}).format(date);
+}
+
+interface CalendarCell {
+  iso: string;
+  day: number;
+  outside: boolean;
+  disabled: boolean;
+}
+
+function monthCells(cursor: Date, min?: string, max?: string): CalendarCell[] {
+  const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+  const start = new Date(first);
+  start.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+  return Array.from({length: 42}, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    const iso = toISODate(date);
+    return {
+      iso,
+      day: date.getDate(),
+      outside: date.getMonth() !== cursor.getMonth(),
+      disabled: Boolean((min && iso < min) || (max && iso > max)),
+    };
+  });
 }
 
 function shouldAdvance(maxDigits: number, field: 'day' | 'month' | 'year', digits: string): boolean {
@@ -68,19 +119,69 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
   const {t, dateFormatPattern} = useLocale();
   // The layout comes from the active OS pattern, so rebuild it when that changes.
   const layout = useMemo(() => getDateInputLayout(), [dateFormatPattern]);
-  const pickerRef = useRef<HTMLInputElement | null>(null);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const pickerPanelRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const typedDigits = useRef('');
   const [parts, setParts] = useState<DateInputParts>(() => datePartsFromISO(value, layout));
   const [activeSegment, setActiveSegment] = useState(0);
   const [replaceNext, setReplaceNext] = useState(true);
   const [focused, setFocused] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [viewMonth, setViewMonth] = useState(() => parseISODate(value) || new Date());
+  const [pickerStyle, setPickerStyle] = useState<CSSProperties>({});
+  const weekdays = useMemo(() => weekdayLabels(), []);
+  const cells = useMemo(() => monthCells(viewMonth, min, max), [viewMonth, min, max]);
+  const todayISO = toISODate(new Date());
 
   const {text, ranges} = formatDateInputParts(parts, layout);
 
   useEffect(() => {
+    if (!pickerOpen) return;
+
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (wrapperRef.current?.contains(target) || pickerPanelRef.current?.contains(target)) return;
+      setPickerOpen(false);
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPickerOpen(false);
+    }
+
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [pickerOpen]);
+
+  useLayoutEffect(() => {
+    if (!pickerOpen || !wrapperRef.current) return;
+    const anchor = wrapperRef.current.getBoundingClientRect();
+    const panelHeight = pickerPanelRef.current?.offsetHeight ?? 280;
+    const openUp = window.innerHeight - anchor.bottom < panelHeight + 12 && anchor.top > window.innerHeight - anchor.bottom;
+    setPickerStyle({
+      position: 'fixed',
+      top: openUp ? undefined : anchor.bottom + 6,
+      bottom: openUp ? window.innerHeight - anchor.top + 6 : undefined,
+      right: Math.max(12, window.innerWidth - anchor.right),
+      zIndex: 11000,
+    });
+  }, [pickerOpen, viewMonth]);
+
+  useEffect(() => {
     setParts(datePartsFromISO(value, layout));
-  }, [value, layout]);
+    const nextMonth = parseISODate(value);
+    if (nextMonth && !pickerOpen) {
+      setViewMonth(nextMonth);
+    }
+  }, [value, layout, pickerOpen]);
 
   useLayoutEffect(() => {
     if (!focused) return;
@@ -167,18 +268,13 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
     setReplaceNext(true);
   }
 
-  function openPicker() {
-    const picker = pickerRef.current;
-    if (!picker || disabled) return;
-    if (typeof picker.showPicker === 'function') {
-      try {
-        picker.showPicker();
-        return;
-      } catch {
-        // Fall through to a click if the picker API is unavailable.
-      }
-    }
-    picker.click();
+  function togglePicker() {
+    if (disabled) return;
+    setPickerOpen((open) => {
+      if (open) return false;
+      setViewMonth(parseISODate(value) || new Date());
+      return true;
+    });
   }
 
   function handlePaste(event: ClipboardEvent<HTMLInputElement>) {
@@ -191,7 +287,7 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
   }
 
   return (
-    <div className="date-input">
+    <div className="date-input" ref={wrapperRef}>
       <input
         ref={assignRef}
         className="date-input-text"
@@ -294,26 +390,65 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
       />
       <button
         type="button"
-        className="date-input-pick"
+        className={`date-input-pick${pickerOpen ? ' is-open' : ''}`}
         disabled={disabled}
         aria-label={t('common.pickDate')}
+        aria-expanded={pickerOpen}
         tabIndex={-1}
-        onClick={openPicker}
+        onClick={togglePicker}
       >
         <Calendar size={16} aria-hidden="true" />
       </button>
-      <input
-        ref={pickerRef}
-        className="date-input-native"
-        type="date"
-        tabIndex={-1}
-        aria-hidden="true"
-        value={/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : ''}
-        min={min}
-        max={max}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      {pickerOpen && createPortal(
+        <div
+          ref={pickerPanelRef}
+          className="date-picker glass panel"
+          role="dialog"
+          aria-label={t('common.pickDate')}
+          style={pickerStyle}
+        >
+          <div className="date-picker-nav">
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon"
+              onClick={() => setViewMonth((current) => addMonths(current, -1))}
+              aria-label={t('common.previousMonth')}
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
+            </button>
+            <span className="date-picker-month">{monthTitle(viewMonth)}</span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon"
+              onClick={() => setViewMonth((current) => addMonths(current, 1))}
+              aria-label={t('common.nextMonth')}
+            >
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="date-picker-grid">
+            {weekdays.map((label, index) => (
+              <span key={`${label}-${index}`} className="date-picker-weekday">{label}</span>
+            ))}
+            {cells.map((cell) => (
+              <button
+                key={cell.iso}
+                type="button"
+                className={`date-picker-cell${cell.iso === value ? ' is-selected' : ''}${cell.iso === todayISO ? ' is-today' : ''}${cell.outside ? ' is-outside' : ''}`}
+                disabled={cell.disabled}
+                onClick={() => {
+                  if (cell.disabled) return;
+                  onChange(cell.iso);
+                  setPickerOpen(false);
+                }}
+              >
+                {cell.day}
+              </button>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 });

@@ -10,7 +10,9 @@ import {
   YAxis,
 } from 'recharts';
 import {GetMonthlyBreakdown, GetMonthlyPage, GetSettings} from '../../wailsjs/go/main/App';
+import {Button} from '../components/Button';
 import {DateRangeControls, RangePreset, resolvePresetRange} from '../components/DateRangeControls';
+import {EmptyState} from '../components/EmptyState';
 import {MonthlyMetalBreakdown, PnLContributionReport} from '../types';
 import {
   chartTooltipFormatter,
@@ -61,7 +63,11 @@ function applyPreset(
   }
 }
 
-export function Monthly() {
+interface MonthlyProps {
+  onAdd?: () => void;
+}
+
+export function Monthly({onAdd}: MonthlyProps) {
   const {t} = useLocale();
   const [currency, setCurrency] = useState('EUR');
   const [error, setError] = useState('');
@@ -172,10 +178,22 @@ export function Monthly() {
       {error && <p className="error-text">{error}</p>}
 
       {overviewEmpty && listEmpty && (
-        <div className="glass panel empty-state">
-          <h2>{t('monthly.emptyTitle')}</h2>
-          <p className="muted">{t('monthly.emptyBody')}</p>
-        </div>
+        <EmptyState
+          title={t('monthly.emptyTitle')}
+          body={t('monthly.emptyBody')}
+          icon={
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M6 4h2v2h8V4h2v2h2v14H4V6h2V4zm0 6v8h12v-8H6z" />
+            </svg>
+          }
+          action={onAdd ? (
+            <div className="button-row">
+              <Button variant="primary" onClick={onAdd}>
+                {t('dashboard.ctaAdd')}
+              </Button>
+            </div>
+          ) : undefined}
+        />
       )}
 
       <article className="glass panel chart-panel">

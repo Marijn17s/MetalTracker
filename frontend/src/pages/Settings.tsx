@@ -17,6 +17,7 @@ import {
   UpdateSettings,
   VerifyBackup,
 } from '../../wailsjs/go/main/App';
+import {Button} from '../components/Button';
 import {ConfirmDialog} from '../components/ConfirmDialog';
 import {isCompletePin, PinInput} from '../components/PinInput';
 import {showToast} from '../components/Toast';
@@ -372,7 +373,12 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
   }
 
   if (!settings) {
-    return <div className="glass panel"><p className="muted">{t('dashboard.loading')}</p></div>;
+    return (
+      <div className="page-stack">
+        <div className="skeleton skeleton-chart glass panel" />
+        <div className="skeleton skeleton-row glass panel" />
+      </div>
+    );
   }
 
   return (
@@ -541,14 +547,18 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
                   >
                     {t('settings.restore')}
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
+                  <Button
+                    variant="dangerQuiet"
                     disabled={deletedBusyId === unit.id}
+                    icon={
+                      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                        <path fill="currentColor" d="M9 3h6l1 1h4v2H4V4h4zm1 6h2v8h-2zm4 0h2v8h-2zM6 8h12l-1 12H7z" />
+                      </svg>
+                    }
                     onClick={() => setPurgeTargetId(unit.id)}
                   >
                     {t('settings.purgeAction')}
-                  </button>
+                  </Button>
                 </div>
               </div>
             );
@@ -697,7 +707,10 @@ export function Settings({onInventoryChanged, onVaultLocked}: SettingsProps) {
         <p className="muted small">{t('settings.aboutBody')}</p>
         <p><strong>{t('settings.version', {version: appVersion})}</strong></p>
         {updateCheck?.available && updateCheck.releaseNotes && (
-          <pre className="release-notes muted small">{updateCheck.releaseNotes}</pre>
+          <details className="release-notes-disclosure">
+            <summary>{t('settings.whatsNew')}</summary>
+            <pre className="release-notes muted small">{updateCheck.releaseNotes}</pre>
+          </details>
         )}
         <div className="form-actions button-row">
           <button

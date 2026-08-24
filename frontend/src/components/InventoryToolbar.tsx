@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {useLocale} from '../i18n/LocaleContext';
 import {Form, MetalSymbol} from '../types';
 import {formatWeight} from '../utils/format';
+import {Tooltip} from './Tooltip';
 
 export type SortDirection = 'asc' | 'desc';
 
@@ -94,6 +95,7 @@ export function InventoryToolbar<TSort extends string>({
       <div className="holdings-toolbar-main">
         <input
           className="search-input holdings-toolbar-search"
+          data-inventory-search
           placeholder={searchPlaceholder}
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
@@ -113,15 +115,16 @@ export function InventoryToolbar<TSort extends string>({
               ))}
             </select>
           </label>
-          <button
-            type="button"
-            className="range-chip holdings-sort-direction"
-            onClick={() => onSortDirectionChange(sortDirection === 'asc' ? 'desc' : 'asc')}
-            aria-label={sortDirection === 'asc' ? t('holdings.sortAsc') : t('holdings.sortDesc')}
-            title={sortDirection === 'asc' ? t('holdings.sortAsc') : t('holdings.sortDesc')}
-          >
-            {sortDirection === 'asc' ? '↑' : '↓'}
-          </button>
+          <Tooltip label={sortDirection === 'asc' ? t('holdings.sortAsc') : t('holdings.sortDesc')}>
+            <button
+              type="button"
+              className="range-chip holdings-sort-direction"
+              onClick={() => onSortDirectionChange(sortDirection === 'asc' ? 'desc' : 'asc')}
+              aria-label={sortDirection === 'asc' ? t('holdings.sortAsc') : t('holdings.sortDesc')}
+            >
+              {sortDirection === 'asc' ? '↑' : '↓'}
+            </button>
+          </Tooltip>
         </div>
         <button
           type="button"

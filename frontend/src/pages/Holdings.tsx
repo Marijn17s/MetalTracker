@@ -1,7 +1,10 @@
 import {useEffect, useMemo, useState} from 'react';
 import {GetHoldingsFilterOptions, ListGroupedHoldings} from '../../wailsjs/go/main/App';
+import {Button} from '../components/Button';
+import {EmptyState} from '../components/EmptyState';
 import {InventoryToolbar, SortDirection} from '../components/InventoryToolbar';
 import {PriceStatusBanner} from '../components/PriceStatusBanner';
+import {RowSkeletonList} from '../components/Skeleton';
 import {useLocale} from '../i18n/LocaleContext';
 import {Form, GroupedHolding, MetalSymbol} from '../types';
 import {formatAppError} from '../utils/errors';
@@ -16,6 +19,7 @@ import {
 
 interface HoldingsProps {
   onOpenGroup: (productKey: string) => void;
+  onAdd?: () => void;
 }
 
 interface FilterOptions {
@@ -65,7 +69,7 @@ function compareGroups(
   return sortDirection === 'asc' ? comparison : -comparison;
 }
 
-export function Holdings({onOpenGroup}: HoldingsProps) {
+export function Holdings({onOpenGroup, onAdd}: HoldingsProps) {
   const {t} = useLocale();
   const [search, setSearch] = useState('');
   const [metals, setMetals] = useState<MetalSymbol[]>([]);
@@ -201,13 +205,27 @@ export function Holdings({onOpenGroup}: HoldingsProps) {
       {anyApproximate && (
         <PriceStatusBanner valuationApproximate quoteIsPartial={false} quoteIsStale={false} />
       )}
-      {loading && <p className="muted">{t('holdings.loading')}</p>}
+      {loading && <RowSkeletonList />}
 
       {!loading && sortedGroups.length === 0 && (
-        <div className="glass panel empty-state">
-          <h2>{emptyMessage.title}</h2>
-          <p className="muted">{emptyMessage.body}</p>
-        </div>
+        <EmptyState
+          title={emptyMessage.title}
+          body={emptyMessage.body}
+          icon={
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M4 7h16v2H4V7zm0 4h16v2H4v-2zm0 4h10v2H4v-2z" />
+            </svg>
+          }
+          action={
+            onAdd && !search && activeFilterCount === 0 ? (
+              <div className="button-row">
+                <Button variant="primary" onClick={onAdd}>
+                  {t('dashboard.ctaAdd')}
+                </Button>
+              </div>
+            ) : undefined
+          }
+        />
       )}
 
       <div className="holdings-list">

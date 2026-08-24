@@ -2,11 +2,18 @@ import {ReactNode} from 'react';
 import {useLocale} from '../i18n/LocaleContext';
 import {TranslationKey} from '../i18n/translations';
 import {AppView} from '../types';
+import {Button} from './Button';
+
+export interface BreadcrumbItem {
+  label: string;
+  onClick?: () => void;
+}
 
 interface ShellProps {
   view: AppView;
   holdingsStackActive?: boolean;
   soldStackActive?: boolean;
+  breadcrumbs?: BreadcrumbItem[];
   onNavigate: (view: AppView) => void;
   onLock: () => void;
   children: ReactNode;
@@ -82,15 +89,29 @@ export function Shell({
   view,
   holdingsStackActive = false,
   soldStackActive = false,
+  breadcrumbs,
   onNavigate,
   onLock,
   children,
 }: ShellProps) {
   const {t} = useLocale();
+  const titleByView: Record<AppView, TranslationKey> = {
+    dashboard: 'nav.dashboard',
+    holdings: 'nav.holdings',
+    sold: 'nav.sold',
+    add: 'nav.add',
+    group: 'nav.holdings',
+    unit: 'nav.holdings',
+    'unit-edit': 'nav.holdings',
+    monthly: 'nav.monthly',
+    settings: 'nav.settings',
+    help: 'nav.help',
+  };
+  const titleKey = titleByView[view];
 
   return (
     <div className="app-shell">
-      <aside className="glass sidebar slide-in">
+      <aside className="glass sidebar">
         <div className="sidebar-brand">
           <span className="brand-mark">{t('lock.brand')}</span>
           <p className="muted small">{t('shell.privateVault')}</p>
@@ -114,16 +135,40 @@ export function Shell({
             );
           })}
         </nav>
-        <button type="button" className="btn btn-ghost lock-btn" onClick={onLock}>
+        <Button variant="ghost" className="lock-btn" onClick={onLock}>
           <span className="nav-icon">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M17 9V7a5 5 0 0 0-10 0v2H5v12h14V9h-2zm-8 0V7a3 3 0 0 1 6 0v2H9z" />
             </svg>
           </span>
           {t('nav.lock')}
-        </button>
+        </Button>
       </aside>
-      <main className="main-content fade-in">{children}</main>
+      <div className="content-column">
+        <header className="content-chrome">
+          <div className="content-chrome-nav">
+            {breadcrumbs && breadcrumbs.length > 0 ? (
+              <nav className="breadcrumb" aria-label={t('shell.breadcrumb')}>
+                {breadcrumbs.map((item, index) => (
+                  <span key={`${item.label}-${index}`} className="breadcrumb">
+                    {index > 0 && <span className="breadcrumb-sep" aria-hidden="true">/</span>}
+                    {item.onClick ? (
+                      <button type="button" className="breadcrumb-item" onClick={item.onClick}>
+                        {item.label}
+                      </button>
+                    ) : (
+                      <span className="breadcrumb-item is-current">{item.label}</span>
+                    )}
+                  </span>
+                ))}
+              </nav>
+            ) : (
+              <span className="breadcrumb-item is-current">{t(titleKey)}</span>
+            )}
+          </div>
+        </header>
+        <main className="main-content fade-in" key={view}>{children}</main>
+      </div>
     </div>
   );
 }

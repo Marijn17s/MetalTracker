@@ -81,6 +81,8 @@ function lineFromPrefill(prefill: AddInvestmentPrefill): InvestmentLineForm {
   };
 }
 
+let appliedPrefill: AddInvestmentPrefill | null = null;
+
 function FieldLabel({children, required = false}: {children: string; required?: boolean}) {
   return (
     <span>
@@ -100,8 +102,13 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
   const [dealers, setDealers] = useState<DealerSummary[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const purchaseDateRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
+
+  function markTouched(field: string) {
+    setTouched((current) => ({...current, [field]: true}));
+  }
 
   useEffect(() => {
     ListDealerSummaries()
@@ -115,9 +122,10 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
 
   useEffect(() => {
     if (!prefill) return;
+    if (appliedPrefill === prefill) return;
+    appliedPrefill = prefill;
     setLines([lineFromPrefill(prefill)]);
-    const successMessage = t('add.prefilled');
-    showToast({message: successMessage});
+    showToast({tone: 'info', message: t('add.prefilled')});
     onPrefillConsumed?.();
   }, [prefill, onPrefillConsumed, t]);
 
@@ -332,9 +340,14 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
                   step="any"
                   value={line.weight}
                   onChange={(event) => updateLine(index, {weight: numericInputValue(event.target.value)})}
+                  onBlur={() => markTouched(`weight-${index}`)}
                   required
                   enterKeyHint="next"
+                  aria-invalid={touched[`weight-${index}`] && (line.weight === '' || Number(line.weight) <= 0)}
                 />
+                {touched[`weight-${index}`] && (line.weight === '' || Number(line.weight) <= 0) && (
+                  <span className="field-warning">{t('add.invalidWeight')}</span>
+                )}
               </label>
               <label>
                 <FieldLabel required>{t('add.unit')}</FieldLabel>
@@ -358,13 +371,14 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
                     step="any"
                     value={line.purity}
                     onChange={(event) => updateLine(index, {purity: numericInputValue(event.target.value)})}
+                    onBlur={() => markTouched(`purity-${index}`)}
                     required
                     enterKeyHint="next"
-                    aria-invalid={line.purity !== '' && !isValidPurityPercent(Number(line.purity))}
+                    aria-invalid={touched[`purity-${index}`] && !isValidPurityPercent(Number(line.purity))}
                   />
                   <span className="input-suffix" aria-hidden="true">%</span>
                 </div>
-                {line.purity !== '' && !isValidPurityPercent(Number(line.purity)) && (
+                {touched[`purity-${index}`] && !isValidPurityPercent(Number(line.purity)) && (
                   <span className="field-warning">{t('add.invalidPurity')}</span>
                 )}
                 {line.purity !== '' && isUnusualPurityPercent(Number(line.purity)) && (
@@ -379,9 +393,14 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
                   step="1"
                   value={line.quantity}
                   onChange={(event) => updateLine(index, {quantity: numericInputValue(event.target.value)})}
+                  onBlur={() => markTouched(`quantity-${index}`)}
                   required
                   enterKeyHint="next"
+                  aria-invalid={touched[`quantity-${index}`] && (line.quantity === '' || Number(line.quantity) < 1)}
                 />
+                {touched[`quantity-${index}`] && (line.quantity === '' || Number(line.quantity) < 1) && (
+                  <span className="field-warning">{t('add.invalidQuantity')}</span>
+                )}
               </label>
               <label className={`gift-toggle span-2${line.isGift ? ' is-active' : ''}`}>
                 <input
@@ -407,10 +426,15 @@ export function AddInvestment({onCreated, prefill, onPrefillConsumed}: AddInvest
                   onChange={(event) => updateLine(index, {
                     totalPurchasePrice: numericInputValue(event.target.value),
                   })}
+                  onBlur={() => markTouched(`price-${index}`)}
                   required={!line.isGift}
                   disabled={line.isGift}
+                  aria-invalid={!line.isGift && touched[`price-${index}`] && (line.totalPurchasePrice === '' || Number(line.totalPurchasePrice) < 0)}
                   enterKeyHint={index === lines.length - 1 ? 'done' : 'next'}
                 />
+                {!line.isGift && touched[`price-${index}`] && (line.totalPurchasePrice === '' || Number(line.totalPurchasePrice) < 0) && (
+                  <span className="field-warning">{t('add.invalidAmount')}</span>
+                )}
               </label>
               <label>
                 <FieldLabel>{t('add.brand')}</FieldLabel>

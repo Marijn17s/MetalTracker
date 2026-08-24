@@ -6,6 +6,7 @@ import {
   ListUnitsInGroup,
   SellUnits,
 } from '../../wailsjs/go/main/App';
+import {Button} from '../components/Button';
 import {ConfirmDialog} from '../components/ConfirmDialog';
 import {DateInput} from '../components/DateInput';
 import {Modal} from '../components/Modal';
@@ -211,7 +212,7 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
     <div className="page-stack">
       <header className="page-header detail-header">
         <div>
-          <button type="button" className="btn btn-ghost back-btn" onClick={onBack}>{t('group.back')}</button>
+          <Button variant="ghost" className="back-btn" onClick={onBack}>{t('group.back')}</Button>
           <p className="eyebrow">{t('group.eyebrow')}</p>
           <h1>
             {sample
@@ -233,9 +234,9 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
           )}
         </div>
         {sample && (
-          <button type="button" className="btn btn-secondary" onClick={handleAddMore}>
+          <Button variant="secondary" onClick={handleAddMore}>
             {t('group.addMore')}
-          </button>
+          </Button>
         )}
       </header>
 
@@ -293,14 +294,13 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
             >
               {t('group.bulkSell')}
             </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-danger-text"
+            <Button
+              variant="dangerQuiet"
               disabled={selectedHeld.length === 0}
               onClick={() => setShowBulkDelete(true)}
             >
               {t('group.bulkDelete')}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -357,10 +357,9 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
       </div>
 
       {showBulkSell && (
-        <Modal onBackdropClick={() => !busy && setShowBulkSell(false)}>
+        <Modal onClose={() => !busy && setShowBulkSell(false)}>
           <form className="stack" onSubmit={handleBulkSell}>
-            <h2>{t('group.bulkSellTitle')}</h2>
-            <p className="muted small">{t('group.bulkSellBody')}</p>
+            <Modal.Header title={t('group.bulkSellTitle')} description={t('group.bulkSellBody')} />
             <label>
               {t('unit.saleDate')}
               <DateInput value={soldAt} onChange={setSoldAt} required />
@@ -405,23 +404,22 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
                 ))}
               </div>
             )}
-            <div className="button-row">
-              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setShowBulkSell(false)}>
+            <Modal.Footer>
+              <Button variant="ghost" disabled={busy} onClick={() => setShowBulkSell(false)}>
                 {t('common.cancel')}
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={busy}>
-                {busy ? t('group.selling') : t('group.confirmSales')}
-              </button>
-            </div>
+              </Button>
+              <Button type="submit" variant="primary" loading={busy}>
+                {t('group.confirmSales')}
+              </Button>
+            </Modal.Footer>
           </form>
         </Modal>
       )}
 
       {showBulkEdit && (
-        <Modal onBackdropClick={() => !busy && setShowBulkEdit(false)}>
+        <Modal onClose={() => !busy && setShowBulkEdit(false)}>
           <form className="stack" onSubmit={handleBulkEdit}>
-            <h2>{t('group.bulkEditTitle')}</h2>
-            <p className="muted small">{t('group.bulkEditBody')}</p>
+            <Modal.Header title={t('group.bulkEditTitle')} description={t('group.bulkEditBody')} />
             <label>
               {t('group.dealer')}
               <input value={bulkDealer} onChange={(event) => setBulkDealer(event.target.value)} />
@@ -434,14 +432,14 @@ export function GroupDetail({productKey, onBack, onOpenUnit, onAddMore, onChange
               {t('group.notes')}
               <input value={bulkNotes} onChange={(event) => setBulkNotes(event.target.value)} />
             </label>
-            <div className="button-row">
-              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setShowBulkEdit(false)}>
+            <Modal.Footer>
+              <Button variant="ghost" disabled={busy} onClick={() => setShowBulkEdit(false)}>
                 {t('common.cancel')}
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={busy}>
-                {busy ? t('add.saving') : t('group.apply')}
-              </button>
-            </div>
+              </Button>
+              <Button type="submit" variant="primary" loading={busy}>
+                {t('group.apply')}
+              </Button>
+            </Modal.Footer>
           </form>
         </Modal>
       )}

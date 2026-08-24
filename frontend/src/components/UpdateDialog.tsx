@@ -1,5 +1,7 @@
+import {useState} from 'react';
 import {useLocale} from '../i18n/LocaleContext';
 import {UpdateDownloadProgress} from '../utils/updateProgress';
+import {Button} from './Button';
 import {Modal} from './Modal';
 
 interface UpdateDialogProps {
@@ -24,14 +26,26 @@ export function UpdateDialog({
   onInstall,
 }: UpdateDialogProps) {
   const {t} = useLocale();
+  const [notesOpen, setNotesOpen] = useState(false);
   const hasKnownTotal = progress !== null && progress.total > 0 && progress.percent >= 0;
   const percent = hasKnownTotal ? Math.min(100, Math.round(progress.percent)) : null;
 
   return (
-    <Modal onBackdropClick={busy ? undefined : onLater} panelClassName="modal-panel modal-panel-update">
-      <h2>{t('settings.updateConfirmTitle')}</h2>
-      <p className="muted">{t('settings.updateConfirmBody', {version})}</p>
-      {releaseNotes ? <pre className="release-notes muted small">{releaseNotes}</pre> : null}
+    <Modal onClose={busy ? undefined : onLater} panelClassName="modal-panel modal-panel-update">
+      <Modal.Header
+        title={t('settings.updateConfirmTitle')}
+        description={t('settings.updateConfirmBody', {version})}
+      />
+      {releaseNotes ? (
+        <details
+          className="release-notes-disclosure"
+          open={notesOpen}
+          onToggle={(event) => setNotesOpen(event.currentTarget.open)}
+        >
+          <summary>{t('settings.whatsNew')}</summary>
+          <pre className="release-notes muted small">{releaseNotes}</pre>
+        </details>
+      ) : null}
       {busy ? (
         <div className="update-progress" aria-live="polite">
           <div
@@ -54,17 +68,17 @@ export function UpdateDialog({
         </div>
       ) : null}
       {error ? <p className="error-text">{error}</p> : null}
-      <div className="button-row update-dialog-actions">
-        <button type="button" className="btn btn-ghost" onClick={onLater} disabled={busy}>
+      <Modal.Footer className="update-dialog-actions">
+        <Button variant="ghost" onClick={onLater} disabled={busy}>
           {t('settings.updateLater')}
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={onSkip} disabled={busy}>
+        </Button>
+        <Button variant="secondary" onClick={onSkip} disabled={busy}>
           {t('settings.updateSkip')}
-        </button>
-        <button type="button" className="btn btn-primary" onClick={onInstall} disabled={busy}>
-          {busy ? t('settings.installingUpdate') : t('settings.updateConfirmAction')}
-        </button>
-      </div>
+        </Button>
+        <Button variant="primary" onClick={onInstall} loading={busy}>
+          {t('settings.updateConfirmAction')}
+        </Button>
+      </Modal.Footer>
     </Modal>
   );
 }

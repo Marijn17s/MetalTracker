@@ -1,5 +1,6 @@
 import {ReactNode} from 'react';
 import {useLocale} from '../i18n/LocaleContext';
+import {Button} from './Button';
 import {Modal} from './Modal';
 
 interface ConfirmDialogProps {
@@ -13,6 +14,17 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   onCancel: () => void;
   children?: ReactNode;
+}
+
+function WarningIcon() {
+  return (
+    <svg className="confirm-warning-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"
+      />
+    </svg>
+  );
 }
 
 export function ConfirmDialog({
@@ -33,25 +45,27 @@ export function ConfirmDialog({
 
   return (
     <Modal
-      onBackdropClick={busy ? undefined : onCancel}
+      onClose={busy ? undefined : onCancel}
       panelClassName={panelClassName || 'modal-panel'}
     >
-      <h2>{title}</h2>
+      <div className={danger ? 'confirm-title-row' : undefined}>
+        {danger && <WarningIcon />}
+        <h2>{title}</h2>
+      </div>
       <p className="muted">{message}</p>
       {children}
-      <div className="button-row">
-        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
+      <Modal.Footer>
+        <Button variant="ghost" onClick={onCancel} disabled={busy}>
           {resolvedCancelLabel}
-        </button>
-        <button
-          type="button"
-          className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}
+        </Button>
+        <Button
+          variant={danger ? 'danger' : 'primary'}
+          loading={busy}
           onClick={onConfirm}
-          disabled={busy}
         >
-          {busy ? t('confirm.working') : resolvedConfirmLabel}
-        </button>
-      </div>
+          {resolvedConfirmLabel}
+        </Button>
+      </Modal.Footer>
     </Modal>
   );
 }

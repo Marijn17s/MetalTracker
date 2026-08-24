@@ -5,27 +5,23 @@ import {
   GetUnit,
   ListUnitsInGroup,
   SellUnit,
-  UpdateHoldingUnit,
 } from '../../wailsjs/go/main/App';
 import {AttachmentsPanel} from '../components/AttachmentsPanel';
+import {Button} from '../components/Button';
 import {ConfirmDialog} from '../components/ConfirmDialog';
 import {DateInput} from '../components/DateInput';
 import {Modal} from '../components/Modal';
 import {PriceStatusBanner} from '../components/PriceStatusBanner';
+import {StatSkeletonGrid} from '../components/Skeleton';
 import {useLocale} from '../i18n/LocaleContext';
 import {
   AddInvestmentPrefill,
   Currency,
-  Form,
-  MetalSymbol,
   SpotPriceUnit,
-  UnitStatus,
   UnitValuation,
-  WeightUnit,
 } from '../types';
 import {formatAppError} from '../utils/errors';
 import {
-  conditionChoices,
   costPerSpotUnit,
   formatDate,
   formatFineWeight,
@@ -35,12 +31,9 @@ import {
   formatWeight,
   formLabel,
   isUnusualPurity,
-  isUnusualPurityPercent,
-  isValidPurityPercent,
   metalLabel,
   NumericInputValue,
   numericInputValue,
-  percentToPartsPerThousand,
   profitClass,
   spotUnitLabel,
   storedPurityToPercent,
@@ -53,71 +46,20 @@ interface UnitDetailProps {
   onChanged: () => void;
   onDeleted: (unitId: string, groupBecameEmpty: boolean) => void;
   onAddMore: (prefill: AddInvestmentPrefill) => void;
+  onEdit: () => void;
 }
 
-interface EditFormState {
-  metal: MetalSymbol;
-  form: Form;
-  weight: NumericInputValue;
-  weightUnit: WeightUnit;
-  purity: NumericInputValue;
-  brand: string;
-  productName: string;
-  purchasePrice: NumericInputValue;
-  spotWorthAtPurchase: NumericInputValue;
-  isGift: boolean;
-  purchasedAt: string;
-  notes: string;
-  dealer: string;
-  status: UnitStatus;
-  soldAt: string;
-  salePrice: NumericInputValue;
-  storageLocation: string;
-  condition: string;
-  mintageYear: NumericInputValue;
-}
-
-function toDateInput(value?: string): string {
-  if (!value) return todayISO();
-  return value.slice(0, 10);
-}
-
-function toEditForm(unit: UnitValuation): EditFormState {
-  return {
-    metal: unit.metal,
-    form: unit.form,
-    weight: unit.weightGrams,
-    weightUnit: 'g',
-    purity: storedPurityToPercent(unit.purity),
-    brand: unit.brand,
-    productName: unit.productName,
-    purchasePrice: unit.purchasePrice,
-    spotWorthAtPurchase: unit.spotWorthAtPurchase,
-    isGift: Boolean(unit.isGift),
-    purchasedAt: toDateInput(unit.purchasedAt),
-    notes: unit.notes,
-    dealer: unit.dealer,
-    status: unit.status,
-    soldAt: toDateInput(unit.soldAt) || todayISO(),
-    salePrice: unit.salePrice ?? unit.purchasePrice,
-    storageLocation: unit.storageLocation || '',
-    condition: unit.condition || '',
-    mintageYear: unit.mintageYear || '',
-  };
-}
-
-export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: UnitDetailProps) {
+export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore, onEdit}: UnitDetailProps) {
   const {t} = useLocale();
   const [unit, setUnit] = useState<UnitValuation | null>(null);
   const [error, setError] = useState('');
   const [showSell, setShowSell] = useState(false);
-  const [showEdit, setShowEdit] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [soldAt, setSoldAt] = useState(todayISO());
   const [salePrice, setSalePrice] = useState<NumericInputValue>(0);
-  const [editForm, setEditForm] = useState<EditFormState | null>(null);
   const [busy, setBusy] = useState(false);
   const [spotPriceUnit, setSpotPriceUnit] = useState<SpotPriceUnit>('kilogram');
+  const [saleTouched, setSaleTouched] = useState(false);
 
   function load() {
     GetUnit(unitId)
@@ -125,7 +67,6 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
         const valuation = result as UnitValuation;
         setUnit(valuation);
         setSalePrice(valuation.currentSpotWorth || valuation.purchasePrice);
-        setEditForm(toEditForm(valuation));
       })
       .catch((err) => setError(formatAppError(err)));
   }
@@ -157,48 +98,6 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
     }
   }
 
-  async function handleEdit(event: FormEvent) {
-    event.preventDefault();
-    if (!editForm) return;
-    setError('');
-    if (editForm.purity === '' || !isValidPurityPercent(Number(editForm.purity))) {
-      setError(t('add.invalidPurity'));
-      return;
-    }
-    setBusy(true);
-    try {
-      await UpdateHoldingUnit({
-        unitId,
-        metal: editForm.metal,
-        form: editForm.form,
-        weight: Number(editForm.weight),
-        weightUnit: editForm.weightUnit,
-        purity: percentToPartsPerThousand(Number(editForm.purity)),
-        brand: editForm.brand,
-        productName: editForm.productName,
-        purchasePrice: editForm.isGift ? 0 : Number(editForm.purchasePrice),
-        spotWorthAtPurchase: Number(editForm.spotWorthAtPurchase),
-        isGift: editForm.isGift,
-        purchasedAt: editForm.purchasedAt,
-        notes: editForm.notes,
-        dealer: editForm.dealer,
-        status: editForm.status,
-        soldAt: editForm.status === 'sold' ? editForm.soldAt : '',
-        salePrice: editForm.status === 'sold' ? Number(editForm.salePrice) : undefined,
-        storageLocation: editForm.storageLocation,
-        condition: editForm.condition,
-        mintageYear: editForm.mintageYear === '' ? 0 : Number(editForm.mintageYear),
-      } as never);
-      setShowEdit(false);
-      onChanged();
-      load();
-    } catch (err) {
-      setError(formatAppError(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleDelete() {
     setBusy(true);
     setError('');
@@ -217,8 +116,13 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
     }
   }
 
-  if (!unit || !editForm) {
-    return <div className="glass panel"><p className="muted">{t('unit.loading')}</p></div>;
+  if (!unit) {
+    return (
+      <div className="page-stack">
+        <StatSkeletonGrid />
+        <div className="skeleton skeleton-chart glass panel" />
+      </div>
+    );
   }
 
   const currency = (unit.displayCurrency || unit.currency) as Currency;
@@ -232,7 +136,7 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
     <div className="page-stack">
       <header className="page-header detail-header">
         <div>
-          <button type="button" className="btn btn-ghost back-btn" onClick={onBack}>{t('unit.back')}</button>
+          <Button variant="ghost" className="back-btn" onClick={onBack}>{t('unit.back')}</Button>
           <p className="eyebrow">{t('unit.eyebrow')}</p>
           <h1>{unit.productName || `${metalLabel(unit.metal)} ${formLabel(unit.form)}`}</h1>
           <p className="muted">
@@ -244,9 +148,8 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
           </p>
         </div>
         <div className="header-actions">
-          <button
-            type="button"
-            className="btn btn-secondary"
+          <Button
+            variant="secondary"
             onClick={() => onAddMore({
               metal: unit.metal,
               form: unit.form,
@@ -259,20 +162,17 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
             })}
           >
             {t('unit.addMore')}
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={() => {
-            setEditForm(toEditForm(unit));
-            setShowEdit(true);
-          }}>
+          </Button>
+          <Button variant="ghost" onClick={onEdit}>
             {t('unit.edit')}
-          </button>
-          <button type="button" className="btn btn-ghost btn-danger-text" onClick={() => setShowDelete(true)}>
+          </Button>
+          <Button variant="dangerQuiet" onClick={() => setShowDelete(true)}>
             {t('unit.delete')}
-          </button>
+          </Button>
           {unit.status === 'held' && (
-            <button type="button" className="btn btn-primary" onClick={() => setShowSell(true)}>
+            <Button variant="primary" onClick={() => setShowSell(true)}>
               {t('unit.markSold')}
-            </button>
+            </Button>
           )}
         </div>
       </header>
@@ -368,13 +268,15 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
       {error && <p className="error-text">{error}</p>}
 
       {showSell && (
-        <Modal onBackdropClick={() => setShowSell(false)}>
+        <Modal onClose={() => setShowSell(false)} dirty={saleTouched}>
           <form onSubmit={handleSell}>
-            <h2>{t('unit.sellTitle')}</h2>
-            <p className="muted">{t('unit.sellBody')}</p>
+            <Modal.Header title={t('unit.sellTitle')} description={t('unit.sellBody')} />
             <label>
               {t('unit.saleDate')}
-              <DateInput value={soldAt} onChange={setSoldAt} required />
+              <DateInput value={soldAt} onChange={(next) => {
+                setSoldAt(next);
+                setSaleTouched(true);
+              }} required />
             </label>
             <label>
               {t('unit.salePrice')} ({purchaseCurrency})
@@ -383,240 +285,24 @@ export function UnitDetail({unitId, onBack, onChanged, onDeleted, onAddMore}: Un
                 min="0"
                 step="any"
                 value={salePrice}
-                onChange={(event) => setSalePrice(numericInputValue(event.target.value))}
+                onChange={(event) => {
+                  setSalePrice(numericInputValue(event.target.value));
+                  setSaleTouched(true);
+                }}
+                onBlur={() => setSaleTouched(true)}
                 required
+                aria-invalid={saleTouched && (salePrice === '' || Number(salePrice) < 0)}
               />
-            </label>
-            <div className="button-row">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowSell(false)}>{t('common.cancel')}</button>
-              <button type="submit" className="btn btn-primary" disabled={busy}>
-                {busy ? t('add.saving') : t('unit.confirmSale')}
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
-
-      {showEdit && (
-        <Modal
-          onBackdropClick={() => setShowEdit(false)}
-          panelClassName="modal-panel modal-panel-wide"
-        >
-          <form onSubmit={handleEdit}>
-            <h2>{t('unit.editTitle')}</h2>
-            <div className="form-grid">
-              <label>
-                {t('add.metal')}
-                <select
-                  value={editForm.metal}
-                  onChange={(event) => setEditForm({...editForm, metal: event.target.value as MetalSymbol})}
-                >
-                  <option value="XAU">{t('common.gold')}</option>
-                  <option value="XAG">{t('common.silver')}</option>
-                </select>
-              </label>
-              <label>
-                {t('add.form')}
-                <select
-                  value={editForm.form}
-                  onChange={(event) => setEditForm({...editForm, form: event.target.value as Form})}
-                >
-                  <option value="bar">{t('common.bar')}</option>
-                  <option value="coin">{t('common.coin')}</option>
-                  <option value="other">{t('common.other')}</option>
-                </select>
-              </label>
-              <label>
-                {t('add.weight')}
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={editForm.weight}
-                  onChange={(event) => setEditForm({...editForm, weight: numericInputValue(event.target.value)})}
-                  required
-                />
-              </label>
-              <label>
-                {t('add.unit')}
-                <select
-                  value={editForm.weightUnit}
-                  onChange={(event) => setEditForm({...editForm, weightUnit: event.target.value as WeightUnit})}
-                >
-                  <option value="g">{t('common.grams')}</option>
-                  <option value="troy_oz">{t('common.troyOz')}</option>
-                  <option value="kg">{t('common.kilograms')}</option>
-                </select>
-              </label>
-              <label>
-                {t('add.purity')}
-                <div className="input-with-suffix">
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="any"
-                    value={editForm.purity}
-                    onChange={(event) => setEditForm({...editForm, purity: numericInputValue(event.target.value)})}
-                    required
-                    aria-invalid={editForm.purity !== '' && !isValidPurityPercent(Number(editForm.purity))}
-                  />
-                  <span className="input-suffix" aria-hidden="true">%</span>
-                </div>
-                {editForm.purity !== '' && !isValidPurityPercent(Number(editForm.purity)) && (
-                  <span className="field-warning">{t('add.invalidPurity')}</span>
-                )}
-                {editForm.purity !== '' && isUnusualPurityPercent(Number(editForm.purity)) && (
-                  <span className="field-warning">{t('add.unusualPurity')}</span>
-                )}
-              </label>
-              <label>
-                {t('add.purchaseDate')}
-                <DateInput
-                  value={editForm.purchasedAt}
-                  onChange={(next) => setEditForm({...editForm, purchasedAt: next})}
-                  required
-                />
-              </label>
-              <label>
-                {t('add.brand')}
-                <input
-                  value={editForm.brand}
-                  onChange={(event) => setEditForm({...editForm, brand: event.target.value})}
-                />
-              </label>
-              <label>
-                {t('add.productName')}
-                <input
-                  value={editForm.productName}
-                  onChange={(event) => setEditForm({...editForm, productName: event.target.value})}
-                />
-              </label>
-              <label className={`gift-toggle span-2${editForm.isGift ? ' is-active' : ''}`}>
-                <input
-                  type="checkbox"
-                  checked={editForm.isGift}
-                  onChange={(event) => setEditForm({
-                    ...editForm,
-                    isGift: event.target.checked,
-                    purchasePrice: event.target.checked ? 0 : editForm.purchasePrice,
-                  })}
-                />
-                <span className="gift-toggle-copy">
-                  <strong>{t('unit.isGift')}</strong>
-                  <span>{t('unit.giftHelp')}</span>
-                </span>
-              </label>
-              <label>
-                {t('unit.purchasePrice')}
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={editForm.isGift ? 0 : editForm.purchasePrice}
-                  onChange={(event) => setEditForm({...editForm, purchasePrice: numericInputValue(event.target.value)})}
-                  required={!editForm.isGift}
-                  disabled={editForm.isGift}
-                />
-              </label>
-              <label>
-                {t('unit.spotAtPurchase')}
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={editForm.spotWorthAtPurchase}
-                  onChange={(event) => setEditForm({...editForm, spotWorthAtPurchase: numericInputValue(event.target.value)})}
-                  required
-                />
-              </label>
-              <label>
-                {t('unit.status')}
-                <select
-                  value={editForm.status}
-                  onChange={(event) => setEditForm({...editForm, status: event.target.value as UnitStatus})}
-                >
-                  <option value="held">{t('unit.statusHeld')}</option>
-                  <option value="sold">{t('unit.statusSold')}</option>
-                </select>
-              </label>
-              <label>
-                {t('unit.dealer')}
-                <input
-                  value={editForm.dealer}
-                  onChange={(event) => setEditForm({...editForm, dealer: event.target.value})}
-                />
-              </label>
-              <label>
-                {t('unit.storage')}
-                <input
-                  value={editForm.storageLocation}
-                  onChange={(event) => setEditForm({...editForm, storageLocation: event.target.value})}
-                />
-              </label>
-              <label>
-                {t('unit.condition')}
-                <select
-                  value={editForm.condition}
-                  onChange={(event) => setEditForm({...editForm, condition: event.target.value})}
-                >
-                  <option value="">{t('add.optional')}</option>
-                  {conditionChoices(editForm.condition).map((condition) => (
-                    <option key={condition} value={condition}>{condition}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t('unit.mintageYear')}
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={editForm.mintageYear}
-                  onChange={(event) => setEditForm({
-                    ...editForm,
-                    mintageYear: numericInputValue(event.target.value),
-                  })}
-                  placeholder={t('add.optional')}
-                />
-              </label>
-              {editForm.status === 'sold' && (
-                <>
-                  <label>
-                    {t('unit.saleDate')}
-                    <DateInput
-                      value={editForm.soldAt}
-                      onChange={(next) => setEditForm({...editForm, soldAt: next})}
-                      required
-                    />
-                  </label>
-                  <label>
-                    {t('unit.salePrice')}
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={editForm.salePrice}
-                      onChange={(event) => setEditForm({...editForm, salePrice: numericInputValue(event.target.value)})}
-                      required
-                    />
-                  </label>
-                </>
+              {saleTouched && (salePrice === '' || Number(salePrice) < 0) && (
+                <span className="field-warning">{t('add.invalidAmount')}</span>
               )}
-              <label className="span-2">
-                {t('unit.notes')}
-                <input
-                  value={editForm.notes}
-                  onChange={(event) => setEditForm({...editForm, notes: event.target.value})}
-                />
-              </label>
-            </div>
-            <div className="button-row">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowEdit(false)}>{t('common.cancel')}</button>
-              <button type="submit" className="btn btn-primary" disabled={busy}>
-                {busy ? t('add.saving') : t('unit.saveChanges')}
-              </button>
-            </div>
+            </label>
+            <Modal.Footer>
+              <Button variant="ghost" onClick={() => setShowSell(false)}>{t('common.cancel')}</Button>
+              <Button type="submit" variant="primary" loading={busy}>
+                {t('unit.confirmSale')}
+              </Button>
+            </Modal.Footer>
           </form>
         </Modal>
       )}

@@ -9,7 +9,9 @@ import {
 import {useLocale} from '../i18n/LocaleContext';
 import {Attachment, AttachmentKind, AttachmentOwnerType} from '../types';
 import {formatAppError, isUserCancelled} from '../utils/errors';
+import {Button} from './Button';
 import {Modal} from './Modal';
+import {Tooltip} from './Tooltip';
 
 interface AttachmentsPanelProps {
   ownerType: AttachmentOwnerType;
@@ -177,9 +179,9 @@ export function AttachmentsPanel({
     <section className="glass panel">
       <div className="attachments-header">
         <h2>{title}</h2>
-        <button type="button" className="btn btn-ghost" onClick={() => void handleAdd()} disabled={busy}>
+        <Button variant="ghost" onClick={() => void handleAdd()} disabled={busy}>
           {addLabel}
-        </button>
+        </Button>
       </div>
 
       {items.length === 0 && <p className="muted">{emptyLabel}</p>}
@@ -214,26 +216,28 @@ export function AttachmentsPanel({
                   )}
                   <div className="attachment-tile-overlay" aria-hidden="true" />
                   <div className="attachment-tile-actions">
-                    <button
-                      type="button"
-                      className="attachment-icon-btn"
-                      title={t('attachments.saveAs')}
-                      aria-label={t('attachments.saveAsNamed', {name: item.filename})}
-                      disabled={busy}
-                      onClick={(event) => void handleSave(item.id, event)}
-                    >
-                      <SaveIcon />
-                    </button>
-                    <button
-                      type="button"
-                      className="attachment-icon-btn danger"
-                      title={t('attachments.delete')}
-                      aria-label={t('attachments.deleteNamed', {name: item.filename})}
-                      disabled={busy}
-                      onClick={(event) => void handleDelete(item.id, event)}
-                    >
-                      <DeleteIcon />
-                    </button>
+                    <Tooltip label={t('attachments.saveAs')}>
+                      <button
+                        type="button"
+                        className="attachment-icon-btn"
+                        aria-label={t('attachments.saveAsNamed', {name: item.filename})}
+                        disabled={busy}
+                        onClick={(event) => void handleSave(item.id, event)}
+                      >
+                        <SaveIcon />
+                      </button>
+                    </Tooltip>
+                    <Tooltip label={t('attachments.delete')}>
+                      <button
+                        type="button"
+                        className="attachment-icon-btn danger"
+                        aria-label={t('attachments.deleteNamed', {name: item.filename})}
+                        disabled={busy}
+                        onClick={(event) => void handleDelete(item.id, event)}
+                      >
+                        <DeleteIcon />
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
               </article>
@@ -246,14 +250,15 @@ export function AttachmentsPanel({
 
       {preview && (
         <Modal
-          onBackdropClick={() => setPreview(null)}
-          panelClassName="modal-panel attachment-preview-modal"
+          onClose={() => setPreview(null)}
+          className="lightbox-backdrop"
+          panelClassName="attachment-preview-modal"
         >
           <div className="attachment-preview-header">
             <h2>{preview.attachment.filename}</h2>
-            <button type="button" className="btn btn-ghost" onClick={() => setPreview(null)}>
+            <Button variant="ghost" onClick={() => setPreview(null)}>
               {t('attachments.close')}
-            </button>
+            </Button>
           </div>
           {preview.attachment.contentType.startsWith('image/') ? (
             <img
@@ -267,24 +272,22 @@ export function AttachmentsPanel({
               <p className="muted">{t('attachments.previewFallback')}</p>
             </div>
           )}
-          <div className="button-row">
-            <button
-              type="button"
-              className="btn btn-ghost btn-danger-text"
+          <Modal.Footer>
+            <Button
+              variant="dangerQuiet"
               onClick={() => void handleDelete(preview.attachment.id)}
               disabled={busy}
             >
               {t('attachments.delete')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+            </Button>
+            <Button
+              variant="primary"
               onClick={() => void handleSave(preview.attachment.id)}
               disabled={busy}
             >
               {t('attachments.saveAsEllipsis')}
-            </button>
-          </div>
+            </Button>
+          </Modal.Footer>
         </Modal>
       )}
     </section>

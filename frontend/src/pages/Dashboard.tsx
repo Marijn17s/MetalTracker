@@ -18,9 +18,11 @@ import {
   GetSettings,
 } from '../../wailsjs/go/main/App';
 import {AllocationBars} from '../components/AllocationBars';
+import {Button} from '../components/Button';
 import {DateInput} from '../components/DateInput';
 import {DateRangeControls, RangePreset, resolvePresetRange} from '../components/DateRangeControls';
 import {PriceStatusBanner} from '../components/PriceStatusBanner';
+import {StatSkeletonGrid} from '../components/Skeleton';
 import {WhatIfPanel} from '../components/WhatIfPanel';
 import {useLocale} from '../i18n/LocaleContext';
 import {
@@ -75,6 +77,9 @@ export function Dashboard({onNavigate}: DashboardProps) {
   const [valueAt, setValueAt] = useState<PortfolioValueAt | null>(null);
   const [valueAtLoading, setValueAtLoading] = useState(false);
   const [valueAtError, setValueAtError] = useState('');
+  const [getStartedHidden, setGetStartedHidden] = useState(() => (
+    window.localStorage.getItem('metaltracker.getStartedDismissed') === '1'
+  ));
 
   useEffect(() => {
     GetPortfolioSummary()
@@ -135,7 +140,12 @@ export function Dashboard({onNavigate}: DashboardProps) {
   }
 
   if (!summary) {
-    return <div className="glass panel"><p className="muted">{t('dashboard.loading')}</p></div>;
+    return (
+      <div className="page-stack">
+        <StatSkeletonGrid />
+        <div className="skeleton skeleton-chart glass panel" />
+      </div>
+    );
   }
 
   const currency = summary.displayCurrency;
@@ -158,22 +168,43 @@ export function Dashboard({onNavigate}: DashboardProps) {
         </div>
       </header>
 
-      {isEmpty && (
-        <section className="glass panel">
-          <h2>{t('dashboard.onboardingTitle')}</h2>
-          <p className="muted">{t('dashboard.onboardingBody')}</p>
-          <ol className="onboarding-list">
-            <li>{t('dashboard.onboardingApi')}</li>
-            <li>{t('dashboard.onboardingAdd')}</li>
-            <li>{t('dashboard.onboardingHoldings')}</li>
-          </ol>
-          <div className="button-row">
-            <button type="button" className="btn btn-primary" onClick={() => onNavigate('add')}>
-              {t('dashboard.ctaAdd')}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => onNavigate('settings')}>
-              {t('dashboard.ctaSettings')}
-            </button>
+      {isEmpty && !getStartedHidden && (
+        <section className="glass panel get-started-card">
+          <div className="get-started-header">
+            <div>
+              <h2>{t('dashboard.onboardingTitle')}</h2>
+              <p className="muted">{t('dashboard.onboardingBody')}</p>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                window.localStorage.setItem('metaltracker.getStartedDismissed', '1');
+                setGetStartedHidden(true);
+              }}
+            >
+              {t('dashboard.dismissGuide')}
+            </Button>
+          </div>
+          <div className="get-started-steps">
+            <div className="get-started-step">
+              <span>{t('dashboard.onboardingAdd')}</span>
+              <Button variant="primary" size="sm" onClick={() => onNavigate('add')}>
+                {t('dashboard.ctaAdd')}
+              </Button>
+            </div>
+            <div className="get-started-step">
+              <span>{t('dashboard.onboardingPrices')}</span>
+              <Button variant="secondary" size="sm" onClick={() => onNavigate('settings')}>
+                {t('dashboard.ctaSettings')}
+              </Button>
+            </div>
+            <div className="get-started-step">
+              <span>{t('dashboard.onboardingBackup')}</span>
+              <Button variant="ghost" size="sm" onClick={() => onNavigate('settings')}>
+                {t('dashboard.ctaBackup')}
+              </Button>
+            </div>
           </div>
         </section>
       )}
