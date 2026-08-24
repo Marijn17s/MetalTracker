@@ -11,11 +11,13 @@ import (
 )
 
 type stubProvider struct {
-	latest Quote
-	err    error
+	latest      Quote
+	err         error
+	latestCalls int
 }
 
 func (stub *stubProvider) Latest(ctx context.Context, base string, symbols []string) (Quote, error) {
+	stub.latestCalls++
 	if stub.err != nil {
 		return Quote{}, stub.err
 	}
@@ -64,4 +66,96 @@ func TestCachedProviderPartialOnUpstreamFailure(t *testing.T) {
 	if quote.Rates["XAU"] != 3000 {
 		t.Fatalf("expected cached XAU, got %v", quote.Rates["XAU"])
 	}
+}
+
+func TestCachedProviderReusesQuoteInCurrentHour(t *testing.T) {
+	cacheDB := openTestPriceCache(t)
+	defer cacheDB.Close()
+
+	now := time.Now().UTC()
+	for _, symbol := range []string{"XAU", "XAG"} {
+		if err := cacheDB.UpsertCachedQuote(storage.CachedQuote{
+			QuoteDate:    liveQuoteDateKey,
+			BaseCurrency: "EUR",
+			Symbol:       symbol,
+			Unit:         quoteUnitKilogram,
+			PricePerUnit: 1000,
+			FetchedAt:    now,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	stub := &stubProvider{err: errors.New("should not be called")}
+	provider := NewCachedProvider(stub, cacheDB)
+	quote, err := provider.Latest(context.Background(), "EUR", []string{"XAU", "XAG"})
+	if err != nil {
+		t.Fatalf("expected cached quote, got error: %v", err)
+	}
+	if stub.latestCalls != 0 {
+		t.Fatalf("expected cache hit without upstream call, got %d calls", stub.latestCalls)
+	}
+	if quote.IsStale || !quote.CacheHit {
+		t.Fatalf("expected fresh cache hit, got %+v", quote)
+	}
+	if !quote.FetchedAt.Equal(quote.FetchedAt.Truncate(time.Hour)) {
+		t.Fatalf("expected hour-aligned fetchedAt, got %s", quote.FetchedAt.Format(time.RFC3339))
+	}
+}
+
+func TestCachedProviderRefetchesAfterHourBoundary(t *testing.T) {
+	cacheDB := openTestPriceCache(t)
+	defer cacheDB.Close()
+
+	previousHour := time.Now().UTC().Add(-time.Hour)
+	if err := cacheDB.UpsertCachedQuote(storage.CachedQuote{
+		QuoteDate:    liveQuoteDateKey,
+		BaseCurrency: "EUR",
+		Symbol:       "XAU",
+		Unit:         quoteUnitKilogram,
+		PricePerUnit: 1000,
+		FetchedAt:    previousHour,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	fetchedAt := time.Date(2026, 8, 24, 15, 7, 42, 0, time.UTC)
+	stub := &stubProvider{latest: Quote{
+		Base:      "EUR",
+		Timestamp: fetchedAt,
+		Rates:     map[string]float64{"XAU": 2500},
+	}}
+	provider := NewCachedProvider(stub, cacheDB)
+	quote, err := provider.Latest(context.Background(), "EUR", []string{"XAU"})
+	if err != nil {
+		t.Fatalf("expected refreshed quote, got error: %v", err)
+	}
+	if stub.latestCalls != 1 {
+		t.Fatalf("expected one upstream call, got %d", stub.latestCalls)
+	}
+	hourStamp := time.Date(2026, 8, 24, 15, 0, 0, 0, time.UTC)
+	if !quote.FetchedAt.Equal(hourStamp) || !quote.Timestamp.Equal(hourStamp) {
+		t.Fatalf("expected :00:00 stamps, got fetchedAt=%s timestamp=%s", quote.FetchedAt, quote.Timestamp)
+	}
+	if quote.Rates["XAU"] != 2500 {
+		t.Fatalf("expected refreshed XAU, got %v", quote.Rates["XAU"])
+	}
+}
+
+func TestNextLiveQuotePollAt(t *testing.T) {
+	now := time.Date(2026, 8, 24, 14, 37, 12, 0, time.UTC)
+	next := NextLiveQuotePollAt(now)
+	want := time.Date(2026, 8, 24, 15, 0, 8, 0, time.UTC)
+	if !next.Equal(want) {
+		t.Fatalf("next poll = %s, want %s", next, want)
+	}
+}
+
+func openTestPriceCache(t *testing.T) *storage.DB {
+	t.Helper()
+	cacheDB, err := storage.OpenPriceCache(filepath.Join(t.TempDir(), "prices.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cacheDB
 }

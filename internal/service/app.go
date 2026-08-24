@@ -16,16 +16,17 @@ import (
 )
 
 type AppServices struct {
-	mu            sync.Mutex
-	dataDir       string
-	vault         *security.Vault
-	vaultDB       *storage.DB
-	priceDB       *storage.DB
-	metalClient   *price.MetalpriceAPIClient
-	middleman     *price.MiddlemanProvider
-	cachedPrices  *price.CachedProvider
-	autoLockStop  chan struct{}
-	pendingUpdate *update.Pending
+	mu              sync.Mutex
+	dataDir         string
+	vault           *security.Vault
+	vaultDB         *storage.DB
+	priceDB         *storage.DB
+	metalClient     *price.MetalpriceAPIClient
+	middleman       *price.MiddlemanProvider
+	cachedPrices    *price.CachedProvider
+	autoLockStop    chan struct{}
+	pricePollerStop chan struct{}
+	pendingUpdate   *update.Pending
 }
 
 func NewAppServices() (*AppServices, error) {
@@ -243,6 +244,7 @@ func (services *AppServices) startAutoLockLocked() {
 						_ = services.vaultDB.Close()
 						services.vaultDB = nil
 					}
+					services.stopPricePollerLocked()
 					services.mu.Unlock()
 					return
 				}
@@ -252,6 +254,7 @@ func (services *AppServices) startAutoLockLocked() {
 			}
 		}
 	}()
+	services.startPricePollerLocked()
 }
 
 func (services *AppServices) stopAutoLockLocked() {
@@ -259,6 +262,56 @@ func (services *AppServices) stopAutoLockLocked() {
 		close(services.autoLockStop)
 		services.autoLockStop = nil
 	}
+	services.stopPricePollerLocked()
+}
+
+func (services *AppServices) startPricePollerLocked() {
+	services.stopPricePollerLocked()
+	services.pricePollerStop = make(chan struct{})
+	stop := services.pricePollerStop
+	go services.runPricePoller(stop)
+}
+
+func (services *AppServices) stopPricePollerLocked() {
+	if services.pricePollerStop != nil {
+		close(services.pricePollerStop)
+		services.pricePollerStop = nil
+	}
+}
+
+func (services *AppServices) runPricePoller(stop <-chan struct{}) {
+	for {
+		wait := time.Until(price.NextLiveQuotePollAt(time.Now()))
+		if wait < 0 {
+			wait = 0
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-stop:
+			timer.Stop()
+			return
+		case <-timer.C:
+			services.refreshLivePrices()
+		}
+	}
+}
+
+func (services *AppServices) refreshLivePrices() {
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+
+	services.mu.Lock()
+	if services.vaultDB == nil || !services.vault.IsUnlocked() {
+		services.mu.Unlock()
+		return
+	}
+	settings, err := services.vaultDB.GetSettings()
+	provider := services.priceProvider()
+	services.mu.Unlock()
+	if err != nil {
+		return
+	}
+	_, _ = provider.Latest(ctx, string(settings.DisplayCurrency), price.ValuationSymbols(settings.DisplayCurrency))
 }
 
 func (services *AppServices) afterUnlockMaintenanceLocked() {

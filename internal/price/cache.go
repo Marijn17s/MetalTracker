@@ -11,23 +11,22 @@ import (
 )
 
 const (
-	liveQuoteDateKey = "latest"
-	liveQuoteTTL     = 6 * time.Hour
+	liveQuoteDateKey  = "latest"
 	quoteUnitKilogram = "kilogram"
+	// liveQuoteHourSettle waits a few seconds after :00 so hourly APIs have the bucket.
+	liveQuoteHourSettle = 8 * time.Second
 )
 
 type CachedProvider struct {
-	inner   Provider
-	cache   *storage.DB
-	mu      sync.Mutex
-	liveTTL time.Duration
+	inner Provider
+	cache *storage.DB
+	mu    sync.Mutex
 }
 
 func NewCachedProvider(inner Provider, cacheDB *storage.DB) *CachedProvider {
 	return &CachedProvider{
-		inner:   inner,
-		cache:   cacheDB,
-		liveTTL: liveQuoteTTL,
+		inner: inner,
+		cache: cacheDB,
 	}
 }
 
@@ -53,7 +52,7 @@ func (provider *CachedProvider) Latest(ctx context.Context, base string, symbols
 		if err != nil {
 			return Quote{}, err
 		}
-		if found && time.Since(cached.FetchedAt) < provider.liveTTL {
+		if found && isFreshLiveQuote(cached.FetchedAt) {
 			rates[symbol] = cached.PricePerUnit
 			cacheHits++
 			if oldestFetched.IsZero() || cached.FetchedAt.Before(oldestFetched) {
@@ -65,7 +64,7 @@ func (provider *CachedProvider) Latest(ctx context.Context, base string, symbols
 		if dayErr != nil {
 			return Quote{}, dayErr
 		}
-		if dayFound && time.Since(dayCached.FetchedAt) < provider.liveTTL {
+		if dayFound && isFreshLiveQuote(dayCached.FetchedAt) {
 			rates[symbol] = dayCached.PricePerUnit
 			cacheHits++
 			if oldestFetched.IsZero() || dayCached.FetchedAt.Before(oldestFetched) {
@@ -89,10 +88,7 @@ func (provider *CachedProvider) Latest(ctx context.Context, base string, symbols
 	}
 
 	if len(missing) == 0 {
-		fetchedAt := oldestFetched
-		if fetchedAt.IsZero() {
-			fetchedAt = time.Now().UTC()
-		}
+		fetchedAt := liveQuoteHourStamp(oldestFetched)
 		return Quote{
 			Base:      base,
 			Date:      today,
@@ -100,7 +96,7 @@ func (provider *CachedProvider) Latest(ctx context.Context, base string, symbols
 			FetchedAt: fetchedAt,
 			Rates:     rates,
 			CacheHit:  true,
-			IsStale:   time.Since(fetchedAt) >= provider.liveTTL,
+			IsStale:   !isFreshLiveQuote(oldestFetched),
 			IsPartial: false,
 		}, nil
 	}
@@ -108,10 +104,7 @@ func (provider *CachedProvider) Latest(ctx context.Context, base string, symbols
 	fetched, err := inner.Latest(ctx, base, missing)
 	if err != nil {
 		if len(rates) > 0 {
-			fetchedAt := oldestFetched
-			if fetchedAt.IsZero() {
-				fetchedAt = time.Now().UTC()
-			}
+			fetchedAt := liveQuoteHourStamp(oldestFetched)
 			errorCode := apperr.CodePriceUnavailable
 			if isAPIKeyError(err) {
 				errorCode = apperr.CodeInvalidAPIKey
@@ -134,7 +127,7 @@ func (provider *CachedProvider) Latest(ctx context.Context, base string, symbols
 		return Quote{}, apperr.PriceUnavailable(err.Error())
 	}
 
-	now := time.Now().UTC()
+	hourStamp := liveQuoteHourStamp(fetched.Timestamp)
 	for symbol, priceValue := range fetched.Rates {
 		rates[symbol] = priceValue
 		_ = provider.cache.UpsertCachedQuote(storage.CachedQuote{
@@ -143,7 +136,7 @@ func (provider *CachedProvider) Latest(ctx context.Context, base string, symbols
 			Symbol:       symbol,
 			Unit:         quoteUnitKilogram,
 			PricePerUnit: priceValue,
-			FetchedAt:    now,
+			FetchedAt:    hourStamp,
 		})
 		_ = provider.cache.UpsertCachedQuote(storage.CachedQuote{
 			QuoteDate:    today,
@@ -151,7 +144,7 @@ func (provider *CachedProvider) Latest(ctx context.Context, base string, symbols
 			Symbol:       symbol,
 			Unit:         quoteUnitKilogram,
 			PricePerUnit: priceValue,
-			FetchedAt:    now,
+			FetchedAt:    hourStamp,
 		})
 	}
 
@@ -166,8 +159,8 @@ func (provider *CachedProvider) Latest(ctx context.Context, base string, symbols
 	return Quote{
 		Base:      base,
 		Date:      today,
-		Timestamp: now,
-		FetchedAt: now,
+		Timestamp: hourStamp,
+		FetchedAt: hourStamp,
 		Rates:     rates,
 		CacheHit:  cacheHits > 0 && len(missing) < len(symbols),
 		IsStale:   false,
@@ -336,6 +329,25 @@ func (provider *CachedProvider) timeframeFromCache(from, to time.Time, base stri
 		})
 	}
 	return quotes, true
+}
+
+func liveQuoteHourStamp(value time.Time) time.Time {
+	if value.IsZero() {
+		value = time.Now().UTC()
+	}
+	return value.UTC().Truncate(time.Hour)
+}
+
+func isFreshLiveQuote(fetchedAt time.Time) bool {
+	if fetchedAt.IsZero() {
+		return false
+	}
+	return liveQuoteHourStamp(fetchedAt).Equal(liveQuoteHourStamp(time.Now()))
+}
+
+// NextLiveQuotePollAt is the next UTC hour start plus a short settle so hourly APIs have the :00 bucket.
+func NextLiveQuotePollAt(now time.Time) time.Time {
+	return now.UTC().Truncate(time.Hour).Add(time.Hour).Add(liveQuoteHourSettle)
 }
 
 func isAPIKeyError(err error) bool {
