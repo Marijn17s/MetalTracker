@@ -114,6 +114,7 @@ func allMigrations() []migration {
 		{version: 3, name: "inventory_enrichment", up: migrateV3},
 		{version: 4, name: "soft_delete_units", up: migrateV4},
 		{version: 5, name: "gift_holdings", up: migrateV5},
+		{version: 6, name: "price_day_coverage", up: migrateV6},
 	}
 }
 
@@ -241,5 +242,17 @@ func migrateV4(conn *sql.DB) error {
 
 func migrateV5(conn *sql.DB) error {
 	_, err := conn.Exec(`ALTER TABLE holding_units ADD COLUMN is_gift INTEGER NOT NULL DEFAULT 0`)
+	return err
+}
+
+func migrateV6(conn *sql.DB) error {
+	_, err := conn.Exec(`
+		CREATE TABLE IF NOT EXISTS price_day_coverage (
+			quote_date TEXT NOT NULL,
+			base_currency TEXT NOT NULL,
+			unit TEXT NOT NULL,
+			fetched_at TEXT NOT NULL,
+			PRIMARY KEY (quote_date, base_currency, unit)
+		)`)
 	return err
 }

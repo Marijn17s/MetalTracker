@@ -20,7 +20,7 @@ import {
 import {AllocationBars} from '../components/AllocationBars';
 import {Button} from '../components/Button';
 import {DateInput} from '../components/DateInput';
-import {DateRangeControls, RangePreset, resolvePresetRange} from '../components/DateRangeControls';
+import {DateRangeControls, dashboardRangePresets, RangePreset, resolvePresetRange} from '../components/DateRangeControls';
 import {PriceStatusBanner} from '../components/PriceStatusBanner';
 import {StatSkeletonGrid} from '../components/Skeleton';
 import {WhatIfPanel} from '../components/WhatIfPanel';
@@ -36,8 +36,10 @@ import {
   SpotPriceUnit,
 } from '../types';
 import {
+  chartAxisDateFormatter,
+  chartSpanDays,
   chartTooltipFormatter,
-  formatChartAxisDate,
+  chartValueAxis,
   formatChartCurrency,
   formatChartTooltipLabel,
   todayISO,
@@ -60,16 +62,27 @@ interface DashboardProps {
 
 type ChartSeriesMode = 'total' | 'gold' | 'silver' | 'both';
 
+const chartSeriesKeys: Record<ChartSeriesMode, Array<keyof PortfolioHistoryPoint>> = {
+  total: ['portfolioWorth', 'costBasis'],
+  gold: ['goldWorth', 'goldCostBasis'],
+  silver: ['silverWorth', 'silverCostBasis'],
+  both: ['goldWorth', 'silverWorth'],
+};
+
 export function Dashboard({onNavigate}: DashboardProps) {
   const {t} = useLocale();
   const [summary, setSummary] = useState<PortfolioSummary | null>(null);
   const [history, setHistory] = useState<PortfolioHistoryPoint[]>([]);
+  const [historyError, setHistoryError] = useState('');
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [showChartOverlay, setShowChartOverlay] = useState(false);
+  const [chartLoadingLong, setChartLoadingLong] = useState(false);
   const [allocation, setAllocation] = useState<AllocationBreakdown | null>(null);
   const [averageCosts, setAverageCosts] = useState<MetalAverageCost[]>([]);
   const [spotPriceUnit, setSpotPriceUnit] = useState<SpotPriceUnit>('kilogram');
   const [error, setError] = useState('');
-  const [preset, setPreset] = useState<RangePreset>('12m');
-  const initialRange = resolvePresetRange('12m');
+  const [preset, setPreset] = useState<RangePreset>('6m');
+  const initialRange = resolvePresetRange('6m');
   const [fromDate, setFromDate] = useState(initialRange.fromDate);
   const [toDate, setToDate] = useState(initialRange.toDate);
   const [chartSeries, setChartSeries] = useState<ChartSeriesMode>('total');
@@ -101,9 +114,46 @@ export function Dashboard({onNavigate}: DashboardProps) {
 
   useEffect(() => {
     const range = preset === 'custom' ? {fromDate, toDate} : resolvePresetRange(preset);
+    let cancelled = false;
+    setHistoryLoading(true);
+    setHistoryError('');
+    setShowChartOverlay(false);
+    setChartLoadingLong(false);
+    const overlayTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        setShowChartOverlay(true);
+      }
+    }, 300);
+    const longTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        setChartLoadingLong(true);
+      }
+    }, 4000);
+
     GetPortfolioHistory(range.fromDate, range.toDate)
-      .then((portfolioHistory) => setHistory((portfolioHistory || []) as PortfolioHistoryPoint[]))
-      .catch((err) => setError(formatAppError(err)));
+      .then((portfolioHistory) => {
+        if (!cancelled) {
+          setHistory((portfolioHistory || []) as PortfolioHistoryPoint[]);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setHistoryError(formatAppError(err));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setHistoryLoading(false);
+          setShowChartOverlay(false);
+          setChartLoadingLong(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(overlayTimer);
+      window.clearTimeout(longTimer);
+    };
   }, [preset, fromDate, toDate]);
 
   useEffect(() => {
@@ -158,6 +208,12 @@ export function Dashboard({onNavigate}: DashboardProps) {
   const tooltipBorder = getComputedStyle(document.documentElement).getPropertyValue('--glass-border').trim() || 'rgba(255,255,255,0.1)';
   const isEmpty = summary.heldUnits === 0 && summary.soldUnits === 0;
   const valueAtCurrency = valueAt?.displayCurrency || currency;
+  const resolvedRange = preset === 'custom' ? {fromDate, toDate} : resolvePresetRange(preset);
+  const spanDays = chartSpanDays(resolvedRange.fromDate, resolvedRange.toDate);
+  const rangeEndYear = Number(resolvedRange.toDate.slice(0, 4));
+  const valueAxis = chartValueAxis(
+    chartSeriesKeys[chartSeries].map((key) => history.map((point) => Number(point[key]))),
+  );
 
   return (
     <div className="page-stack">
@@ -286,6 +342,7 @@ export function Dashboard({onNavigate}: DashboardProps) {
                 preset={preset}
                 fromDate={fromDate}
                 toDate={toDate}
+                presets={dashboardRangePresets}
                 onPresetChange={(next) => {
                   setPreset(next);
                   if (next !== 'custom') {
@@ -299,65 +356,81 @@ export function Dashboard({onNavigate}: DashboardProps) {
               />
             </div>
           </div>
-          <div className="chart-wrap">
-            <ResponsiveContainer width="100%" height={280}>
-              <LineChart data={history} margin={{left: 4, right: 12, top: 8, bottom: 28}}>
-                <CartesianGrid stroke={gridColor} />
-                <XAxis
-                  dataKey="date"
-                  stroke={axisColor}
-                  tick={{fontSize: 11}}
-                  tickFormatter={formatChartAxisDate}
-                  interval={0}
-                  angle={-40}
-                  textAnchor="end"
-                  height={56}
-                  tickMargin={8}
-                  padding={{left: 8, right: 8}}
-                />
-                <YAxis
-                  stroke={axisColor}
-                  tick={{fontSize: 12}}
-                  tickFormatter={(value) => formatChartCurrency(Number(value), currency)}
-                  width={80}
-                />
-                <Tooltip
-                  formatter={chartTooltipFormatter(currency) as never}
-                  labelFormatter={(label) => formatChartTooltipLabel(String(label))}
-                  contentStyle={{
-                    background: tooltipBg,
-                    border: `1px solid ${tooltipBorder}`,
-                    borderRadius: 12,
-                  }}
-                />
-                <Legend />
-                {chartSeries === 'total' && (
-                  <>
-                    <Line type="monotone" dataKey="portfolioWorth" name={t('dashboard.worth')} stroke="#d4af37" strokeWidth={2.5} dot={false} />
-                    <Line type="monotone" dataKey="costBasis" name={t('dashboard.cost')} stroke="#8a8f98" strokeWidth={2} dot={false} />
-                  </>
-                )}
-                {chartSeries === 'gold' && (
-                  <>
-                    <Line type="monotone" dataKey="goldWorth" name={t('dashboard.chartGoldWorth')} stroke="#d4af37" strokeWidth={2.5} dot={false} />
-                    <Line type="monotone" dataKey="goldCostBasis" name={t('dashboard.chartGoldCost')} stroke="#8a8f98" strokeWidth={2} dot={false} />
-                  </>
-                )}
-                {chartSeries === 'silver' && (
-                  <>
-                    <Line type="monotone" dataKey="silverWorth" name={t('dashboard.chartSilverWorth')} stroke="#c0c5ce" strokeWidth={2.5} dot={false} />
-                    <Line type="monotone" dataKey="silverCostBasis" name={t('dashboard.chartSilverCost')} stroke="#8a8f98" strokeWidth={2} dot={false} />
-                  </>
-                )}
-                {chartSeries === 'both' && (
-                  <>
-                    <Line type="monotone" dataKey="goldWorth" name={t('dashboard.chartGoldWorth')} stroke="#d4af37" strokeWidth={2.5} dot={false} />
-                    <Line type="monotone" dataKey="silverWorth" name={t('dashboard.chartSilverWorth')} stroke="#c0c5ce" strokeWidth={2.5} dot={false} />
-                  </>
-                )}
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          {historyError && <p className="error-text">{historyError}</p>}
+          {historyLoading && history.length === 0 && !historyError && (
+            <div className="skeleton skeleton-chart" />
+          )}
+          {(history.length > 0 || (!historyLoading && !historyError)) && (
+            <div className={`chart-wrap${historyLoading && showChartOverlay ? ' is-loading' : ''}`}>
+              <ResponsiveContainer width="100%" height={280}>
+                <LineChart data={history} margin={{left: 4, right: 12, top: 8, bottom: 8}}>
+                  <CartesianGrid stroke={gridColor} />
+                  <XAxis
+                    dataKey="date"
+                    stroke={axisColor}
+                    tick={{fontSize: 11}}
+                    tickFormatter={chartAxisDateFormatter(spanDays, rangeEndYear)}
+                    interval="preserveStartEnd"
+                    minTickGap={48}
+                    height={32}
+                    tickMargin={8}
+                    padding={{left: 8, right: 8}}
+                  />
+                  <YAxis
+                    stroke={axisColor}
+                    tick={{fontSize: 12}}
+                    tickFormatter={(value) => formatChartCurrency(Number(value), currency)}
+                    width={80}
+                    domain={valueAxis.domain}
+                    ticks={valueAxis.ticks}
+                    allowDataOverflow={valueAxis.allowDataOverflow}
+                  />
+                  <Tooltip
+                    formatter={chartTooltipFormatter(currency) as never}
+                    labelFormatter={(label) => formatChartTooltipLabel(String(label))}
+                    contentStyle={{
+                      background: tooltipBg,
+                      border: `1px solid ${tooltipBorder}`,
+                      borderRadius: 12,
+                    }}
+                  />
+                  <Legend />
+                  {chartSeries === 'total' && (
+                    <>
+                      <Line type="monotone" dataKey="portfolioWorth" name={t('dashboard.worth')} stroke="#d4af37" strokeWidth={2.5} dot={false} />
+                      <Line type="monotone" dataKey="costBasis" name={t('dashboard.cost')} stroke="#8a8f98" strokeWidth={2} dot={false} />
+                    </>
+                  )}
+                  {chartSeries === 'gold' && (
+                    <>
+                      <Line type="monotone" dataKey="goldWorth" name={t('dashboard.chartGoldWorth')} stroke="#d4af37" strokeWidth={2.5} dot={false} />
+                      <Line type="monotone" dataKey="goldCostBasis" name={t('dashboard.chartGoldCost')} stroke="#8a8f98" strokeWidth={2} dot={false} />
+                    </>
+                  )}
+                  {chartSeries === 'silver' && (
+                    <>
+                      <Line type="monotone" dataKey="silverWorth" name={t('dashboard.chartSilverWorth')} stroke="#c0c5ce" strokeWidth={2.5} dot={false} />
+                      <Line type="monotone" dataKey="silverCostBasis" name={t('dashboard.chartSilverCost')} stroke="#8a8f98" strokeWidth={2} dot={false} />
+                    </>
+                  )}
+                  {chartSeries === 'both' && (
+                    <>
+                      <Line type="monotone" dataKey="goldWorth" name={t('dashboard.chartGoldWorth')} stroke="#d4af37" strokeWidth={2.5} dot={false} />
+                      <Line type="monotone" dataKey="silverWorth" name={t('dashboard.chartSilverWorth')} stroke="#c0c5ce" strokeWidth={2.5} dot={false} />
+                    </>
+                  )}
+                </LineChart>
+              </ResponsiveContainer>
+              {historyLoading && showChartOverlay && (
+                <div className="chart-loading-overlay">
+                  <span className="btn-spinner" aria-hidden="true" />
+                  <p className="muted">
+                    {chartLoadingLong ? t('dashboard.chartLoadingLong') : t('dashboard.chartLoading')}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
         </article>
 
         <article className="glass panel">

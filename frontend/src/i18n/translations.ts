@@ -75,6 +75,8 @@ const english = {
   'dashboard.chartGoldCost': 'Gold cost',
   'dashboard.chartSilverWorth': 'Silver worth',
   'dashboard.chartSilverCost': 'Silver cost',
+  'dashboard.chartLoading': 'Updating chart…',
+  'dashboard.chartLoadingLong': 'Fetching prices for a long range…',
   'dashboard.worthOnDate': 'Worth on date',
   'dashboard.worthOnDateBody': 'Spot worth of metals you held on that day. Sold units and units bought after that day are excluded.',
   'dashboard.worthOnDatePick': 'Date',
@@ -425,6 +427,7 @@ const english = {
   'whatif.vsCurrent': 'vs current worth',
 
   'range.custom': 'Custom',
+  'range.ytd': 'YTD',
   'range.from': 'From',
   'range.to': 'To',
 

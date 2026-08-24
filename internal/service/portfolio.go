@@ -108,72 +108,28 @@ func (services *AppServices) GetPortfolioHistory(ctx context.Context, fromDate s
 		return nil, mapError(err)
 	}
 
+	if earliest, found := earliestPurchaseDate(units); found && start.Before(earliest) {
+		start = earliest
+	}
+	if end.Before(start) {
+		services.mu.Unlock()
+		return []domain.PortfolioHistoryPoint{}, nil
+	}
+
 	symbols := price.ValuationSymbols(settings.DisplayCurrency)
 	services.mu.Unlock()
 
-	// History chart only samples month ends - avoid full daily timeframe under the app lock.
-	quotesByDate := services.loadMonthBoundaryQuotes(ctx, start, end, string(settings.DisplayCurrency), symbols)
+	fetchContext, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
 
-	points := make([]domain.PortfolioHistoryPoint, 0)
-	cursor := time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC)
-	for !cursor.After(end) {
-		monthEnd := time.Date(cursor.Year(), cursor.Month()+1, 0, 23, 59, 59, 0, time.UTC)
-		if monthEnd.After(end) {
-			monthEnd = end
-		}
-		if monthEnd.Before(start) {
-			cursor = cursor.AddDate(0, 1, 0)
-			continue
-		}
+	quotesByDate := services.loadDailyQuotes(fetchContext, start, end, string(settings.DisplayCurrency), symbols)
+	available := availableQuoteDates(quotesByDate, start, end)
+	sampled := sampleChartDates(available, holdingEventDates(units, start, end))
 
-		quote := quoteOnOrBefore(quotesByDate, monthEnd)
-		var worth float64
-		var cost float64
-		var goldWorth float64
-		var goldCost float64
-		var silverWorth float64
-		var silverCost float64
-		for _, unit := range units {
-			purchasedAt, parseErr := domain.ParseDate(unit.PurchasedAt)
-			if parseErr != nil || purchasedAt.After(monthEnd) {
-				continue
-			}
-			if unit.Status == domain.UnitStatusSold && unit.SoldAt != "" {
-				soldAt, soldErr := domain.ParseDate(unit.SoldAt)
-				if soldErr == nil && !soldAt.After(monthEnd) {
-					continue
-				}
-			}
-			purchasePrice, _, _ := price.ConvertAmount(unit.CostBasis(), unit.Currency, settings.DisplayCurrency, quote)
-			cost += purchasePrice
-			var unitWorth float64
-			if spot, ok := price.MetalSpotPerKg(quote, unit.Metal); ok {
-				unitWorth = price.SpotWorthForUnit(spot, unit.WeightGrams, unit.Purity)
-			} else {
-				spotAtPurchase, _, _ := price.ConvertAmount(unit.SpotWorthAtPurchase, unit.Currency, settings.DisplayCurrency, quote)
-				unitWorth = spotAtPurchase
-			}
-			worth += unitWorth
-			switch unit.Metal {
-			case domain.MetalGold:
-				goldWorth += unitWorth
-				goldCost += purchasePrice
-			case domain.MetalSilver:
-				silverWorth += unitWorth
-				silverCost += purchasePrice
-			}
-		}
-
-		points = append(points, domain.PortfolioHistoryPoint{
-			Date:            monthEnd.Format("2006-01-02"),
-			PortfolioWorth:  worth,
-			CostBasis:       cost,
-			GoldWorth:       goldWorth,
-			GoldCostBasis:   goldCost,
-			SilverWorth:     silverWorth,
-			SilverCostBasis: silverCost,
-		})
-		cursor = cursor.AddDate(0, 1, 0)
+	points := make([]domain.PortfolioHistoryPoint, 0, len(sampled))
+	for _, sampleDate := range sampled {
+		quote := quoteOnOrBefore(quotesByDate, sampleDate)
+		points = append(points, valuePortfolioAt(units, settings.DisplayCurrency, quote, sampleDate))
 	}
 
 	return points, nil
@@ -510,25 +466,256 @@ func buildMonthlyBreakdown(
 	return list
 }
 
-func (services *AppServices) loadQuotesByDate(
+func valuePortfolioAt(
+	units []domain.HoldingUnit,
+	displayCurrency domain.Currency,
+	quote price.Quote,
+	moment time.Time,
+) domain.PortfolioHistoryPoint {
+	var worth float64
+	var cost float64
+	var goldWorth float64
+	var goldCost float64
+	var silverWorth float64
+	var silverCost float64
+	for _, unit := range units {
+		purchasedAt, parseErr := domain.ParseDate(unit.PurchasedAt)
+		if parseErr != nil || purchasedAt.IsZero() || purchasedAt.After(moment) {
+			continue
+		}
+		if unit.Status == domain.UnitStatusSold && unit.SoldAt != "" {
+			soldAt, soldErr := domain.ParseDate(unit.SoldAt)
+			if soldErr == nil && !soldAt.After(moment) {
+				continue
+			}
+		}
+		purchasePrice, _, _ := price.ConvertAmount(unit.CostBasis(), unit.Currency, displayCurrency, quote)
+		cost += purchasePrice
+		var unitWorth float64
+		if spot, ok := price.MetalSpotPerKg(quote, unit.Metal); ok {
+			unitWorth = price.SpotWorthForUnit(spot, unit.WeightGrams, unit.Purity)
+		} else {
+			spotAtPurchase, _, _ := price.ConvertAmount(unit.SpotWorthAtPurchase, unit.Currency, displayCurrency, quote)
+			unitWorth = spotAtPurchase
+		}
+		worth += unitWorth
+		switch unit.Metal {
+		case domain.MetalGold:
+			goldWorth += unitWorth
+			goldCost += purchasePrice
+		case domain.MetalSilver:
+			silverWorth += unitWorth
+			silverCost += purchasePrice
+		}
+	}
+
+	return domain.PortfolioHistoryPoint{
+		Date:            moment.Format("2006-01-02"),
+		PortfolioWorth:  worth,
+		CostBasis:       cost,
+		GoldWorth:       goldWorth,
+		GoldCostBasis:   goldCost,
+		SilverWorth:     silverWorth,
+		SilverCostBasis: silverCost,
+	}
+}
+
+func earliestPurchaseDate(units []domain.HoldingUnit) (time.Time, bool) {
+	var earliest time.Time
+	found := false
+	for _, unit := range units {
+		purchasedAt, parseErr := domain.ParseDate(unit.PurchasedAt)
+		if parseErr != nil || purchasedAt.IsZero() {
+			continue
+		}
+		day := time.Date(purchasedAt.Year(), purchasedAt.Month(), purchasedAt.Day(), 0, 0, 0, 0, time.UTC)
+		if !found || day.Before(earliest) {
+			earliest = day
+			found = true
+		}
+	}
+	return earliest, found
+}
+
+func holdingEventDates(units []domain.HoldingUnit, start time.Time, end time.Time) []time.Time {
+	startKey := start.Format("2006-01-02")
+	endKey := end.Format("2006-01-02")
+	dates := make([]time.Time, 0)
+	add := func(value string) {
+		parsed, parseErr := domain.ParseDate(value)
+		if parseErr != nil || parsed.IsZero() {
+			return
+		}
+		key := parsed.UTC().Format("2006-01-02")
+		if key < startKey || key > endKey {
+			return
+		}
+		dates = append(dates, time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, time.UTC))
+	}
+	for _, unit := range units {
+		add(unit.PurchasedAt)
+		if unit.Status == domain.UnitStatusSold && unit.SoldAt != "" {
+			add(unit.SoldAt)
+		}
+	}
+	return dates
+}
+
+func availableQuoteDates(quotesByDate map[string]price.Quote, start time.Time, end time.Time) []time.Time {
+	startKey := start.Format("2006-01-02")
+	endKey := end.Format("2006-01-02")
+	dates := make([]time.Time, 0, len(quotesByDate))
+	for dateKey := range quotesByDate {
+		if dateKey < startKey || dateKey > endKey {
+			continue
+		}
+		parsed, parseErr := time.Parse("2006-01-02", dateKey)
+		if parseErr != nil {
+			continue
+		}
+		dates = append(dates, parsed)
+	}
+	sort.Slice(dates, func(left, right int) bool {
+		return dates[left].Before(dates[right])
+	})
+	return dates
+}
+
+func (services *AppServices) loadDailyQuotes(
 	ctx context.Context,
 	from time.Time,
 	to time.Time,
 	base string,
 	symbols []string,
 ) map[string]price.Quote {
-	quotesByDate := map[string]price.Quote{}
+	quotesByDate, err := services.loadTimeframeQuotes(ctx, from, to, base, symbols)
+	if err != nil {
+		quotesByDate = services.loadMonthBoundaryQuotes(ctx, from, to, base, symbols)
+	}
+	services.mergeLiveQuoteIfNeeded(ctx, quotesByDate, to, base, symbols)
+	return quotesByDate
+}
 
-	timeframeQuotes, err := services.priceProvider().Timeframe(ctx, from, to, base, symbols)
-	if err == nil {
-		for _, quote := range timeframeQuotes {
-			quotesByDate[quote.Date] = quote
-		}
-		return quotesByDate
+func (services *AppServices) loadTimeframeQuotes(
+	ctx context.Context,
+	from time.Time,
+	to time.Time,
+	base string,
+	symbols []string,
+) (map[string]price.Quote, error) {
+	quotesByDate := map[string]price.Quote{}
+	historicalFrom, historicalTo, ok := historicalQuoteRange(from, to)
+	if !ok {
+		return quotesByDate, nil
 	}
 
-	// Fallback for daily history charts: month-boundary samples only.
-	return services.loadMonthBoundaryQuotes(ctx, from, to, base, symbols)
+	chunks := timeframeChunks(historicalFrom, historicalTo)
+	if len(chunks) == 0 {
+		return quotesByDate, nil
+	}
+
+	provider := services.priceProvider()
+	type chunkResult struct {
+		quotes []price.Quote
+		err    error
+	}
+	results := make([]chunkResult, len(chunks))
+	jobs := make(chan int)
+	var waitGroup sync.WaitGroup
+
+	workerCount := 6
+	if len(chunks) < workerCount {
+		workerCount = len(chunks)
+	}
+	for workerIndex := 0; workerIndex < workerCount; workerIndex++ {
+		waitGroup.Add(1)
+		go func() {
+			defer waitGroup.Done()
+			for chunkIndex := range jobs {
+				if ctx.Err() != nil {
+					results[chunkIndex] = chunkResult{err: ctx.Err()}
+					continue
+				}
+				chunk := chunks[chunkIndex]
+				quotes, quoteErr := provider.Timeframe(ctx, chunk.from, chunk.to, base, symbols)
+				results[chunkIndex] = chunkResult{quotes: quotes, err: quoteErr}
+			}
+		}()
+	}
+	for chunkIndex := range chunks {
+		jobs <- chunkIndex
+	}
+	close(jobs)
+	waitGroup.Wait()
+
+	for _, result := range results {
+		if result.err != nil {
+			return nil, result.err
+		}
+		for _, quote := range result.quotes {
+			quotesByDate[quote.Date] = quote
+		}
+	}
+	return quotesByDate, nil
+}
+
+func (services *AppServices) mergeLiveQuoteIfNeeded(
+	ctx context.Context,
+	quotesByDate map[string]price.Quote,
+	to time.Time,
+	base string,
+	symbols []string,
+) {
+	today := time.Now().UTC()
+	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
+	endDay := time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, time.UTC)
+	if endDay.Before(today) {
+		return
+	}
+	quote, err := services.priceProvider().Latest(ctx, base, symbols)
+	if err != nil {
+		return
+	}
+	dateKey := today.Format("2006-01-02")
+	if quote.Date == "" {
+		quote.Date = dateKey
+	}
+	quotesByDate[dateKey] = quote
+}
+
+func historicalQuoteRange(from, to time.Time) (time.Time, time.Time, bool) {
+	fromDay := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC)
+	toDay := time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, time.UTC)
+	today := time.Now().UTC()
+	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
+	if !toDay.Before(today) {
+		toDay = today.AddDate(0, 0, -1)
+	}
+	if toDay.Before(fromDay) {
+		return time.Time{}, time.Time{}, false
+	}
+	return fromDay, toDay, true
+}
+
+const maxTimeframeInclusiveDays = 365
+
+type timeframeChunk struct {
+	from time.Time
+	to   time.Time
+}
+
+func timeframeChunks(from, to time.Time) []timeframeChunk {
+	chunks := make([]timeframeChunk, 0)
+	cursor := from
+	for !cursor.After(to) {
+		chunkEnd := cursor.AddDate(0, 0, maxTimeframeInclusiveDays-1)
+		if chunkEnd.After(to) {
+			chunkEnd = to
+		}
+		chunks = append(chunks, timeframeChunk{from: cursor, to: chunkEnd})
+		cursor = chunkEnd.AddDate(0, 0, 1)
+	}
+	return chunks
 }
 
 // loadMonthBoundaryQuotes loads only month-end (and range edge) quotes.

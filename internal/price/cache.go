@@ -270,7 +270,6 @@ func (provider *CachedProvider) Timeframe(ctx context.Context, from, to time.Tim
 	inner := provider.inner
 	provider.mu.Unlock()
 
-	// Prefer cache-assembled timeframe when every day is fully cached.
 	if cachedQuotes, ok := provider.timeframeFromCache(from, to, base, symbols); ok {
 		return cachedQuotes, nil
 	}
@@ -297,38 +296,115 @@ func (provider *CachedProvider) Timeframe(ctx context.Context, from, to time.Tim
 			})
 		}
 	}
+	provider.markRangeCovered(from, to, base, now)
 	return quotes, nil
 }
 
 func (provider *CachedProvider) timeframeFromCache(from, to time.Time, base string, symbols []string) ([]Quote, bool) {
-	if to.Before(from) {
+	fromDay, toDay, ok := historicalCacheRange(from, to)
+	if !ok {
+		return []Quote{}, true
+	}
+
+	covered, err := provider.cache.CoveredDays(
+		fromDay.Format("2006-01-02"),
+		toDay.Format("2006-01-02"),
+		base,
+		quoteUnitKilogram,
+	)
+	if err != nil || len(covered) < calendarDayCount(fromDay, toDay) {
 		return nil, false
 	}
-	quotes := make([]Quote, 0)
-	for cursor := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC); !cursor.After(to); cursor = cursor.AddDate(0, 0, 1) {
-		dateKey := cursor.Format("2006-01-02")
-		rates := make(map[string]float64, len(symbols))
-		var fetchedAt time.Time
-		for _, symbol := range symbols {
-			cached, found, err := provider.cache.GetCachedQuote(dateKey, base, symbol, quoteUnitKilogram)
-			if err != nil || !found {
-				return nil, false
-			}
-			rates[symbol] = cached.PricePerUnit
-			if fetchedAt.IsZero() || cached.FetchedAt.Before(fetchedAt) {
-				fetchedAt = cached.FetchedAt
-			}
+
+	rows, err := provider.cache.ListCachedQuotesInRange(
+		fromDay.Format("2006-01-02"),
+		toDay.Format("2006-01-02"),
+		base,
+		quoteUnitKilogram,
+	)
+	if err != nil {
+		return nil, false
+	}
+
+	wanted := map[string]bool{}
+	for _, symbol := range symbols {
+		wanted[symbol] = true
+	}
+
+	quotesByDate := map[string]*Quote{}
+	order := make([]string, 0)
+	for _, row := range rows {
+		if row.QuoteDate == liveQuoteDateKey || !wanted[row.Symbol] {
+			continue
 		}
-		quotes = append(quotes, Quote{
-			Base:      base,
-			Date:      dateKey,
-			Timestamp: cursor,
-			FetchedAt: fetchedAt,
-			Rates:     rates,
-			CacheHit:  true,
-		})
+		quote, exists := quotesByDate[row.QuoteDate]
+		if !exists {
+			timestamp, parseErr := time.Parse("2006-01-02", row.QuoteDate)
+			if parseErr != nil {
+				continue
+			}
+			quote = &Quote{
+				Base:      base,
+				Date:      row.QuoteDate,
+				Timestamp: timestamp,
+				FetchedAt: row.FetchedAt,
+				Rates:     map[string]float64{},
+				CacheHit:  true,
+			}
+			quotesByDate[row.QuoteDate] = quote
+			order = append(order, row.QuoteDate)
+		}
+		quote.Rates[row.Symbol] = row.PricePerUnit
+		if quote.FetchedAt.IsZero() || row.FetchedAt.Before(quote.FetchedAt) {
+			quote.FetchedAt = row.FetchedAt
+		}
+	}
+
+	quotes := make([]Quote, 0, len(order))
+	for _, dateKey := range order {
+		quotes = append(quotes, *quotesByDate[dateKey])
 	}
 	return quotes, true
+}
+
+func (provider *CachedProvider) markRangeCovered(from, to time.Time, base string, fetchedAt time.Time) {
+	fromDay, toDay, ok := historicalCacheRange(from, to)
+	if !ok {
+		return
+	}
+	_ = provider.cache.MarkDaysCovered(dateKeysInclusive(fromDay, toDay), base, quoteUnitKilogram, fetchedAt)
+}
+
+func historicalCacheRange(from, to time.Time) (time.Time, time.Time, bool) {
+	fromDay := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC)
+	toDay := time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, time.UTC)
+	today := time.Now().UTC()
+	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
+	if !toDay.Before(today) {
+		toDay = today.AddDate(0, 0, -1)
+	}
+	if toDay.Before(fromDay) {
+		return time.Time{}, time.Time{}, false
+	}
+	return fromDay, toDay, true
+}
+
+func calendarDayCount(from, to time.Time) int {
+	fromDay := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC)
+	toDay := time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, time.UTC)
+	if toDay.Before(fromDay) {
+		return 0
+	}
+	return int(toDay.Sub(fromDay).Hours()/24) + 1
+}
+
+func dateKeysInclusive(from, to time.Time) []string {
+	count := calendarDayCount(from, to)
+	keys := make([]string, 0, count)
+	for cursor := from; !cursor.After(to); cursor = cursor.AddDate(0, 0, 1) {
+		keys = append(keys, cursor.Format("2006-01-02"))
+	}
+	return keys
 }
 
 func liveQuoteHourStamp(value time.Time) time.Time {

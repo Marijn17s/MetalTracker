@@ -11,9 +11,10 @@ import (
 )
 
 type stubProvider struct {
-	latest      Quote
-	err         error
-	latestCalls int
+	latest         Quote
+	err            error
+	latestCalls    int
+	timeframeCalls int
 }
 
 func (stub *stubProvider) Latest(ctx context.Context, base string, symbols []string) (Quote, error) {
@@ -29,10 +30,27 @@ func (stub *stubProvider) Historical(ctx context.Context, date time.Time, base s
 }
 
 func (stub *stubProvider) Timeframe(ctx context.Context, from, to time.Time, base string, symbols []string) ([]Quote, error) {
+	stub.timeframeCalls++
 	if stub.err != nil {
 		return nil, stub.err
 	}
-	return []Quote{stub.latest}, nil
+	quotes := make([]Quote, 0)
+	for cursor := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC); !cursor.After(to); cursor = cursor.AddDate(0, 0, 1) {
+		if cursor.Weekday() == time.Saturday || cursor.Weekday() == time.Sunday {
+			continue
+		}
+		rates := map[string]float64{"XAU": 2000, "XAG": 30}
+		if stub.latest.Rates != nil {
+			rates = stub.latest.Rates
+		}
+		quotes = append(quotes, Quote{
+			Base:      base,
+			Date:      cursor.Format("2006-01-02"),
+			Timestamp: cursor,
+			Rates:     rates,
+		})
+	}
+	return quotes, nil
 }
 
 func TestCachedProviderPartialOnUpstreamFailure(t *testing.T) {
@@ -148,6 +166,76 @@ func TestNextLiveQuotePollAt(t *testing.T) {
 	want := time.Date(2026, 8, 24, 15, 0, 8, 0, time.UTC)
 	if !next.Equal(want) {
 		t.Fatalf("next poll = %s, want %s", next, want)
+	}
+}
+
+func TestCachedProviderTimeframeReusesCoverage(t *testing.T) {
+	cacheDB := openTestPriceCache(t)
+	defer cacheDB.Close()
+
+	from := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 1, 12, 0, 0, 0, 0, time.UTC)
+	stub := &stubProvider{}
+	provider := NewCachedProvider(stub, cacheDB)
+
+	first, err := provider.Timeframe(context.Background(), from, to, "EUR", []string{"XAU", "XAG"})
+	if err != nil {
+		t.Fatalf("first timeframe: %v", err)
+	}
+	if stub.timeframeCalls != 1 {
+		t.Fatalf("expected one upstream call, got %d", stub.timeframeCalls)
+	}
+	if len(first) == 0 {
+		t.Fatal("expected weekday quotes")
+	}
+
+	second, err := provider.Timeframe(context.Background(), from, to, "EUR", []string{"XAU", "XAG"})
+	if err != nil {
+		t.Fatalf("second timeframe: %v", err)
+	}
+	if stub.timeframeCalls != 1 {
+		t.Fatalf("expected cache hit with no extra upstream call, got %d", stub.timeframeCalls)
+	}
+	if len(second) != len(first) {
+		t.Fatalf("cached quotes = %d, want %d", len(second), len(first))
+	}
+}
+
+func TestCachedProviderTimeframeCoverageAllowsWeekendGaps(t *testing.T) {
+	cacheDB := openTestPriceCache(t)
+	defer cacheDB.Close()
+
+	from := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC) // Friday
+	to := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)   // Monday
+	stub := &stubProvider{}
+	provider := NewCachedProvider(stub, cacheDB)
+
+	quotes, err := provider.Timeframe(context.Background(), from, to, "EUR", []string{"XAU", "XAG"})
+	if err != nil {
+		t.Fatalf("timeframe: %v", err)
+	}
+	if len(quotes) != 2 {
+		t.Fatalf("expected Friday and Monday quotes, got %d", len(quotes))
+	}
+
+	covered, err := cacheDB.CoveredDays("2026-01-02", "2026-01-05", "EUR", quoteUnitKilogram)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(covered) != 4 {
+		t.Fatalf("expected 4 covered calendar days including weekend, got %d", len(covered))
+	}
+
+	stub.err = errors.New("should not be called")
+	cached, err := provider.Timeframe(context.Background(), from, to, "EUR", []string{"XAU", "XAG"})
+	if err != nil {
+		t.Fatalf("cached timeframe: %v", err)
+	}
+	if stub.timeframeCalls != 1 {
+		t.Fatalf("expected no second upstream call, got %d", stub.timeframeCalls)
+	}
+	if len(cached) != 2 {
+		t.Fatalf("cached quotes = %d, want 2", len(cached))
 	}
 }
 
