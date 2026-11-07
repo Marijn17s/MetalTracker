@@ -103,6 +103,9 @@ func RestoreBackupFile(backupPath string, recoveryRaw []byte, vaultDir string) (
 		return BackupManifest{}, err
 	}
 
+	// Write everything under temporary names first, then move into place, so a
+	// crash mid-restore cannot leave half-written vault files behind.
+	temporaryFiles := make([][2]string, 0, len(files))
 	for relativePath, content := range files {
 		if relativePath == "manifest.json" {
 			continue
@@ -111,7 +114,14 @@ func RestoreBackupFile(backupPath string, recoveryRaw []byte, vaultDir string) (
 		if err := os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
 			return BackupManifest{}, err
 		}
-		if err := os.WriteFile(destination, content, 0o600); err != nil {
+		temporaryPath := destination + ".tmp"
+		if err := os.WriteFile(temporaryPath, content, 0o600); err != nil {
+			return BackupManifest{}, err
+		}
+		temporaryFiles = append(temporaryFiles, [2]string{temporaryPath, destination})
+	}
+	for _, temporaryFile := range temporaryFiles {
+		if err := os.Rename(temporaryFile[0], temporaryFile[1]); err != nil {
 			return BackupManifest{}, err
 		}
 	}

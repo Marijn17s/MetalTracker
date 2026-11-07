@@ -20,8 +20,6 @@ const (
 	saltSize               = 16
 	nonceSize              = 12
 	recoveryKeyBytes       = 32
-	argon2Time             = 3
-	argon2MemoryKiB        = 64 * 1024
 	argon2Threads          = 4
 	argon2KeyLength        = 32
 	wrapInfoPIN            = "metaltracker-pin-wrap-v1"
@@ -29,6 +27,15 @@ const (
 	wrapInfoRecoveryKeyPIN = "metaltracker-recovery-key-pin-wrap-v1"
 	wrapInfoBiometric      = "metaltracker-biometric-wrap-v1"
 	wrapInfoBackup         = "metaltracker-backup-v1"
+)
+
+// Argon2id cost parameters. These are variables only so tests can lower the
+// cost (see SetArgonParametersForTest); production code must never change them.
+// 512 MiB with 4 passes makes an offline 6-digit-PIN brute force roughly 10x
+// more expensive per guess than the original 64 MiB / 3 passes.
+var (
+	argon2Time      = uint32(4)
+	argon2MemoryKiB = uint32(512 * 1024)
 )
 
 var (
@@ -298,4 +305,17 @@ func min(left, right int) int {
 		return left
 	}
 	return right
+}
+
+// SetArgonParametersForTest lowers the Argon2id cost while a test runs and
+// returns a function that restores the production values. For tests only.
+func SetArgonParametersForTest(timeCost uint32, memoryKiB uint32) func() {
+	originalTime := argon2Time
+	originalMemory := argon2MemoryKiB
+	argon2Time = timeCost
+	argon2MemoryKiB = memoryKiB
+	return func() {
+		argon2Time = originalTime
+		argon2MemoryKiB = originalMemory
+	}
 }

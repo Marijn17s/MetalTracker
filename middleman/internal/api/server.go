@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -47,7 +48,7 @@ func (server *Server) withAuth(next http.Handler) http.Handler {
 		if provided == "" {
 			provided = request.URL.Query().Get("api_key")
 		}
-		if provided != server.apiKey {
+		if subtle.ConstantTimeCompare([]byte(provided), []byte(server.apiKey)) != 1 {
 			writeError(writer, http.StatusUnauthorized, "unauthorized")
 			return
 		}

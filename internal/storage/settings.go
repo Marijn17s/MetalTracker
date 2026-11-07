@@ -1,7 +1,6 @@
 package storage
 
 import (
-	"database/sql"
 	"strconv"
 
 	"MetalTracker/internal/domain"
@@ -91,13 +90,4 @@ func (database *DB) UpdateSettings(settings domain.AppSettings) error {
 		}
 	}
 	return tx.Commit()
-}
-
-func (database *DB) GetSetting(key string) (string, error) {
-	var value string
-	err := database.conn.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
-	if err == sql.ErrNoRows {
-		return "", nil
-	}
-	return value, err
 }

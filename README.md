@@ -97,6 +97,8 @@ In **Settings -> About & updates**:
 ## PIN & recovery
 
 - PIN must be **exactly 6 digits**.
+- The PIN is stretched with Argon2id (512 MiB, 4 passes) before it unlocks the vault, which makes offline guessing expensive. Even so, a 6-digit PIN is not unbreakable: someone who copies your vault files can try PINs offline. Treat the **recovery key** (256-bit random, shown once at setup) as the unbreakable factor and store it offline.
+- Existing vaults keep their original KDF cost until you **change your PIN** or use **Forgot PIN?** — both re-wrap the vault with the current settings.
 - If you forget the PIN, use **Forgot PIN?** with your recovery key, then set a new 6-digit PIN. The recovery key stays valid.
 - If an older vault used a longer PIN, unlock is no longer possible with that PIN - recover with the recovery key and set a 6-digit PIN.
 

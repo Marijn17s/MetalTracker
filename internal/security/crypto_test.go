@@ -3,6 +3,9 @@ package security
 import "testing"
 
 func TestWrapUnwrapPINAndRecovery(t *testing.T) {
+	restore := SetArgonParametersForTest(1, 8*1024)
+	defer restore()
+
 	dek, err := GenerateDEK()
 	if err != nil {
 		t.Fatal(err)

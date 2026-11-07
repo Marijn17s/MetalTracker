@@ -29,6 +29,9 @@ func TestBiometricErrorsAreDistinct(t *testing.T) {
 }
 
 func TestVaultBiometricEnrollmentRoundTrip(t *testing.T) {
+	restore := security.SetArgonParametersForTest(1, 8*1024)
+	defer restore()
+
 	temporaryDirectory := t.TempDir()
 	vault, err := security.NewVault(temporaryDirectory)
 	if err != nil {
@@ -80,6 +83,9 @@ func TestVaultBiometricEnrollmentRoundTrip(t *testing.T) {
 }
 
 func TestUnlockWithBiometricDoesNotAffectPinLockout(t *testing.T) {
+	restore := security.SetArgonParametersForTest(1, 8*1024)
+	defer restore()
+
 	temporaryDirectory := t.TempDir()
 	vault, err := security.NewVault(temporaryDirectory)
 	if err != nil {

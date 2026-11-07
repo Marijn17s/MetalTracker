@@ -31,11 +31,15 @@ func NewVault(dataDir string) (*Vault, error) {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, err
 	}
+	plainDBPath := filepath.Join(dataDir, "vault.session.db")
+	// A plaintext session database can only exist if the previous run exited
+	// without locking (crash or force-quit). It must never survive startup.
+	_ = os.Remove(plainDBPath)
 	return &Vault{
 		dir:           dataDir,
 		metaPath:      filepath.Join(dataDir, "vault.meta.json"),
 		encDBPath:     filepath.Join(dataDir, "vault.db.enc"),
-		plainDBPath:   filepath.Join(dataDir, "vault.session.db"),
+		plainDBPath:   plainDBPath,
 		autoLockAfter: 15 * time.Minute,
 	}, nil
 }
@@ -619,7 +623,22 @@ func (vault *Vault) encryptSession() error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(vault.encDBPath, encrypted, 0o600)
+	return writeFileAtomic(vault.encDBPath, encrypted, 0o600)
+}
+
+// writeFileAtomic writes data to a temporary file next to path and renames it
+// over path, so a crash mid-write can never leave a truncated file behind.
+// os.Rename replaces an existing target on all supported platforms.
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	tempPath := path + ".tmp"
+	if err := os.WriteFile(tempPath, data, perm); err != nil {
+		return err
+	}
+	if err := os.Rename(tempPath, path); err != nil {
+		_ = os.Remove(tempPath)
+		return err
+	}
+	return nil
 }
 
 func (vault *Vault) wipePlainDB() {
@@ -643,5 +662,5 @@ func (vault *Vault) writeMeta(meta VaultMeta) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(vault.metaPath, data, 0o600)
+	return writeFileAtomic(vault.metaPath, data, 0o600)
 }
